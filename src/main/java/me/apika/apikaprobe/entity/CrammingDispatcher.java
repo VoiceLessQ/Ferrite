@@ -83,7 +83,7 @@ public final class CrammingDispatcher {
 			return true;
 		}
 		lastProcessedTick = tick;
-		runBatch(world);
+		if (!runBatch(world)) return false;
 		maybeLogDiag();
 		return true;
 	}
@@ -92,7 +92,7 @@ public final class CrammingDispatcher {
 	// Batch
 	// =========================================================================
 
-	private static void runBatch(ServerLevel world) {
+	private static boolean runBatch(ServerLevel world) {
 		// 1. Collect all eligible mobs in this world.
 		MOB_SCRATCH.clear();
 		for (Entity e : world.getAllEntities()) {
@@ -101,21 +101,28 @@ public final class CrammingDispatcher {
 			}
 		}
 		int count = MOB_SCRATCH.size();
-		if (count == 0) return;
+		if (count == 0) return true;
 		if (count > CrammingHandoff.MAX_ENTITIES) {
 			// Too many mobs — fall back. The Mixin already cancelled, so
 			// vanilla won't run. Rare; safer than partial batching.
 			maybeLogOverflow(count);
-			return;
+			return true;
 		}
 
 		// 2–4. Build, dispatch, read.
 		CrammingHandoff.buildRequests(MOB_SCRATCH);
-		RustBridge.computeCramming(
-			CrammingHandoff.REQUEST_BUF,
-			CrammingHandoff.RESULT_BUF,
-			count
-		);
+		try {
+			RustBridge.computeCramming(
+				CrammingHandoff.REQUEST_BUF,
+				CrammingHandoff.RESULT_BUF,
+				count
+			);
+		} catch (RuntimeException e) {
+			// Native panicked before any push was applied, so vanilla can take this tick and the rest.
+			ENABLED = false;
+			LOGGER.error("[cramming] native call failed, vanilla cramming for the rest of the session", e);
+			return false;
+		}
 		CrammingHandoff.readResults(count, ACCUM_DX, ACCUM_DZ, NEIGHBOR_COUNT, CROWDED_COUNT);
 
 		// 5. Apply pushes + cramming damage. Damage gate mirrors vanilla
@@ -157,6 +164,7 @@ public final class CrammingDispatcher {
 		diagMobs += count;
 		diagPushed += pushedThisBatch;
 		diagDamaged += damagedThisBatch;
+		return true;
 	}
 
 	private static void maybeLogOverflow(int count) {
