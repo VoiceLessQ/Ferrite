@@ -46,8 +46,8 @@ public interface EntityGetterMixin {
 		if (source != null && ColliderSkip.isWideningSource(source)) return;
 		if (ColliderSkip.levelHasHardColliders(level)) return;
 		if (!cir.getReturnValue().isEmpty()) {
-			ColliderSkip.oracleNonEmpty++;
-			me.apika.apikaprobe.bridge.ExampleMod.LOGGER.warn(
+			ColliderSkip.oracleNonEmpty.incrementAndGet();
+			me.apika.apikaprobe.bridge.Ferrite.LOGGER.warn(
 					"[collider-skip] MISMATCH: eligible query returned {} shapes, source={} box={}",
 					cir.getReturnValue().size(), source, testArea);
 		}

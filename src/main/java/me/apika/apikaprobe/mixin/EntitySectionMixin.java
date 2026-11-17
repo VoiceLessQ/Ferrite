@@ -19,7 +19,7 @@ import net.minecraft.world.level.entity.EntitySection;
 import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.phys.AABB;
 
-import me.apika.apikaprobe.bridge.ExampleMod;
+import me.apika.apikaprobe.bridge.Ferrite;
 import me.apika.apikaprobe.spatial.CellHolder;
 import me.apika.apikaprobe.spatial.EntityCellIndex;
 import me.apika.apikaprobe.spatial.SectionExtents;
@@ -187,10 +187,9 @@ public abstract class EntitySectionMixin implements SectionExtents {
 			}
 			EntityCellIndex.oracleChecks++;
 			if (!expected.equals(actual)) {
-				EntityCellIndex.oracleMismatches++;
 				// Cap log spam; the 5 s counter line carries the running total.
-				if (EntityCellIndex.oracleMismatches <= 8) {
-					ExampleMod.LOGGER.warn(
+				if (EntityCellIndex.oracleMismatches.incrementAndGet() <= 8) {
+					Ferrite.LOGGER.warn(
 							"[entity-query-cache] GRID MISMATCH: expected {} actual {} box={}",
 							expected.size(), actual.size(), bb);
 				}
@@ -272,8 +271,8 @@ public abstract class EntitySectionMixin implements SectionExtents {
 					EntityCellIndex.oracleChecks++;
 					if (entity.getBoundingBox().intersects(bb)
 							&& (type == null || type.tryCast(entity) != null)) {
-						EntityCellIndex.oracleMismatches++;
-						ExampleMod.LOGGER.warn(
+						EntityCellIndex.oracleMismatches.incrementAndGet();
+						Ferrite.LOGGER.warn(
 								"[entity-query-cache] MISMATCH: filter skipped intersecting entity {} pos={} box={}",
 								entity, BlockPos.of(packed), bb);
 					}

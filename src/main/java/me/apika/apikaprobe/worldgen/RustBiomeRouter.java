@@ -1,7 +1,7 @@
 package me.apika.apikaprobe.worldgen;
 
 import me.apika.apikaprobe.worldgen.chunk.ChunkPrewarmer;
-import me.apika.apikaprobe.bridge.ExampleMod;
+import me.apika.apikaprobe.bridge.Ferrite;
 import me.apika.apikaprobe.RustBridge;
 
 import java.nio.ByteBuffer;

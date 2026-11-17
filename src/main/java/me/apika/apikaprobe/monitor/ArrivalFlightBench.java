@@ -1,6 +1,6 @@
 package me.apika.apikaprobe.monitor;
 
-import me.apika.apikaprobe.bridge.ExampleMod;
+import me.apika.apikaprobe.bridge.Ferrite;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.server.MinecraftServer;
@@ -105,10 +105,10 @@ public final class ArrivalFlightBench {
 			speedBps = speed;
 			ticksTotal = secs * 20;
 			settleLeft = 100;
-			ExampleMod.LOGGER.info("[arrival-bench] autobench: ({}, {}) {} b/s x {} s, {} runs/arm",
+			Ferrite.LOGGER.info("[arrival-bench] autobench: ({}, {}) {} b/s x {} s, {} runs/arm",
 					x, z, speed, secs, runs);
 		} catch (RuntimeException e) {
-			ExampleMod.LOGGER.warn("[arrival-bench] bad autobench spec '{}' (want x,z,speed,seconds,runsPerArm): {}",
+			Ferrite.LOGGER.warn("[arrival-bench] bad autobench spec '{}' (want x,z,speed,seconds,runsPerArm): {}",
 					spec, e.toString());
 		}
 	}
@@ -300,7 +300,7 @@ public final class ArrivalFlightBench {
 		broadcast(server, sb.toString());
 		if (autoShutdown) {
 			autoShutdown = false;
-			ExampleMod.LOGGER.info("[arrival-bench] autobench complete, halting server");
+			Ferrite.LOGGER.info("[arrival-bench] autobench complete, halting server");
 			server.halt(false);
 		}
 	}
@@ -311,7 +311,7 @@ public final class ArrivalFlightBench {
 	}
 
 	private static void broadcast(MinecraftServer server, String msg) {
-		ExampleMod.LOGGER.info(msg);
+		Ferrite.LOGGER.info(msg);
 		server.getPlayerList().getPlayers().forEach(
 				p -> p.sendSystemMessage(net.minecraft.network.chat.Component.literal(msg)));
 	}

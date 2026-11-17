@@ -106,6 +106,7 @@ pub extern "system" fn Java_me_apika_apikaprobe_RustBridge_initAquifer<'local>(
         }
         // Copy the grid into an owned Vec so the closure outlives the JNI
         // call. Cheap: ~few hundred i32s = <1 KB.
+        // SAFETY: cap covers byte_len, checked above.
         let grid: Vec<i32> = unsafe {
             std::slice::from_raw_parts(ptr as *const i32, total_cells).to_vec()
         };
@@ -167,6 +168,7 @@ pub extern "system" fn Java_me_apika_apikaprobe_RustBridge_applyAquifer<'local>(
 
         // Reconstitute &mut from the leaked Box. The handle stays valid
         // until `freeAquifer` is called.
+        // SAFETY: handle is the Box leaked by initAquifer; Java uses it from one thread and not after free.
         let aquifer = unsafe { &mut *(handle as *mut AquiferImpl) };
         let result = aquifer.apply(block_x, block_y, block_z, density, state);
 
@@ -196,6 +198,7 @@ pub extern "system" fn Java_me_apika_apikaprobe_RustBridge_freeAquifer<'local>(
             return;
         }
         // Reclaim the Box and drop it.
+        // SAFETY: handle came from Box::into_raw in initAquifer and Java frees it once.
         unsafe {
             let _ = Box::from_raw(handle as *mut AquiferImpl);
         }

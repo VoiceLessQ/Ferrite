@@ -3,7 +3,7 @@ package me.apika.apikaprobe.surface;
 import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicLong;
 
-import me.apika.apikaprobe.bridge.ExampleMod;
+import me.apika.apikaprobe.bridge.Ferrite;
 
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -116,7 +116,7 @@ public final class SurfaceHeightmapValidator {
 			cellMismatchesWSWG.addAndGet(mmWSWG);
 			cellMismatchesOFWG.addAndGet(mmOFWG);
 			if (loggedMismatchSamples.getAndIncrement() < MAX_MISMATCH_LOG_LINES) {
-				ExampleMod.LOGGER.warn(
+				Ferrite.LOGGER.warn(
 					"[surface-heightmap-parity] chunk {} writes={} mismatches WSWG={} OFWG={}",
 					chunk.getPos(), n, mmWSWG, mmOFWG);
 			}
@@ -181,7 +181,7 @@ public final class SurfaceHeightmapValidator {
 		long total = chunksValidated.get();
 		long mm = chunksMismatch.get();
 		double matchPct = total == 0 ? 100.0 : 100.0 * (total - mm) / total;
-		ExampleMod.LOGGER.info(
+		Ferrite.LOGGER.info(
 			"[surface-heightmap-parity] chunks={} match={}% mismatchedChunks={} cellMismatches WSWG={} OFWG={}",
 			total, String.format("%.2f", matchPct), mm,
 			cellMismatchesWSWG.get(), cellMismatchesOFWG.get());

@@ -1,6 +1,6 @@
 package me.apika.apikaprobe.worldgen;
 
-import me.apika.apikaprobe.bridge.ExampleMod;
+import me.apika.apikaprobe.bridge.Ferrite;
 import me.apika.apikaprobe.RustBridge;
 
 import java.nio.ByteBuffer;
@@ -94,7 +94,7 @@ public final class DensityParity {
 			}
 		}
 
-		ExampleMod.LOGGER.info(
+		Ferrite.LOGGER.info(
 				"[df-parity] samples/df={} dfs={} pass={} fail={} worst={} @({},{},{}) rust={} yarn={} diff={}",
 				samples, names.size(), totalPass, totalFail,
 				worstName.isEmpty() ? "-" : worstName,
@@ -104,10 +104,10 @@ public final class DensityParity {
 				String.format("%.6e", worstDiff));
 		int shown = Math.min(failures.size(), 50);
 		for (int i = 0; i < shown; i++) {
-			ExampleMod.LOGGER.warn("[df-parity]   {}", failures.get(i));
+			Ferrite.LOGGER.warn("[df-parity]   {}", failures.get(i));
 		}
 		if (failures.size() > shown) {
-			ExampleMod.LOGGER.warn("[df-parity]   ... {} more", failures.size() - shown);
+			Ferrite.LOGGER.warn("[df-parity]   ... {} more", failures.size() - shown);
 		}
 		return String.format("[df-parity] %d DFs, %d pass, %d fail (float bits), worst=%.3e (%s)",
 				names.size(), totalPass, totalFail, worstDiff,
@@ -122,7 +122,7 @@ public final class DensityParity {
 		try {
 			return state.sampleBlockValueUncached(df, x, y, z);
 		} catch (RuntimeException e) {
-			ExampleMod.LOGGER.warn("[df-parity] sampleBlockValueUncached failed for {}: {}", fullName, e.toString());
+			Ferrite.LOGGER.warn("[df-parity] sampleBlockValueUncached failed for {}: {}", fullName, e.toString());
 			return null;
 		}
 	}

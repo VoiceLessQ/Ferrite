@@ -83,8 +83,10 @@ pub extern "system" fn Java_me_apika_apikaprobe_RustBridge_computeChunkTerrain<'
             return;
         }
 
+        // SAFETY: corner_count * 4 bytes fit, checked above; assumes an unsliced direct buffer, so the base is aligned.
         let corners: &[f32] =
             unsafe { std::slice::from_raw_parts(corner_ptr as *const f32, corner_count) };
+        // SAFETY: chunk_height is derived from this buffer's capacity, so the slice fits.
         let out: &mut [u16] =
             unsafe { std::slice::from_raw_parts_mut(out_ptr as *mut u16, CHUNK_X * CHUNK_Z * chunk_height) };
 

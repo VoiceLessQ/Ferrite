@@ -9,7 +9,7 @@ import java.util.concurrent.atomic.LongAdder;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 
-import me.apika.apikaprobe.bridge.ExampleMod;
+import me.apika.apikaprobe.bridge.Ferrite;
 import me.apika.apikaprobe.mixin.WorldGenRegionAccessor;
 
 import net.minecraft.core.BlockPos;
@@ -414,7 +414,7 @@ public final class OreKernel {
 		if (diff > 0 || placed != shadow.placed() || !sameRng) {
 			placeMismatch.increment();
 			if (logged.incrementAndGet() <= 8) {
-				ExampleMod.LOGGER.warn("[ferrite/ore] MISMATCH doPlace at {}: blocks={} first={} placed vanilla={} kernel={} rng {}",
+				Ferrite.LOGGER.warn("[ferrite/ore] MISMATCH doPlace at {}: blocks={} first={} placed vanilla={} kernel={} rng {}",
 						origin, diff, first, placed, shadow.placed(), sameRng ? "same" : "differs");
 			}
 		}
@@ -425,7 +425,7 @@ public final class OreKernel {
 		if (kernel != vanilla) {
 			scanMismatch.increment();
 			if (logged.incrementAndGet() <= 8) {
-				ExampleMod.LOGGER.warn("[ferrite/ore] MISMATCH scan at {}: kernel={} vanilla={}", origin, kernel, vanilla);
+				Ferrite.LOGGER.warn("[ferrite/ore] MISMATCH scan at {}: kernel={} vanilla={}", origin, kernel, vanilla);
 			}
 		}
 	}
@@ -452,7 +452,7 @@ public final class OreKernel {
 			f.setAccessible(true);
 			return f;
 		} catch (ReflectiveOperationException | RuntimeException e) {
-			ExampleMod.LOGGER.warn("[ferrite/ore] {}.{} unreachable: {}", owner.getSimpleName(), name, e.toString());
+			Ferrite.LOGGER.warn("[ferrite/ore] {}.{} unreachable: {}", owner.getSimpleName(), name, e.toString());
 			return null;
 		}
 	}

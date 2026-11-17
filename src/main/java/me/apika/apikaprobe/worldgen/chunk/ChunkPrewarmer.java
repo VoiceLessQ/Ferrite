@@ -2,7 +2,7 @@ package me.apika.apikaprobe.worldgen.chunk;
 
 import me.apika.apikaprobe.RustBridge;
 
-import me.apika.apikaprobe.bridge.ExampleMod;
+import me.apika.apikaprobe.bridge.Ferrite;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -84,7 +84,7 @@ public final class ChunkPrewarmer {
 			return t;
 		};
 		pool = Executors.newFixedThreadPool(workers, tf);
-		ExampleMod.LOGGER.info("[prewarm] started with {} worker(s)", workers);
+		Ferrite.LOGGER.info("[prewarm] started with {} worker(s)", workers);
 	}
 
 	/** Schedule a prewarm for (cx,cz) if not already cached or inflight,

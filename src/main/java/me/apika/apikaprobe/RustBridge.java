@@ -1,6 +1,6 @@
 package me.apika.apikaprobe;
 
-import me.apika.apikaprobe.bridge.ExampleMod;
+import me.apika.apikaprobe.bridge.Ferrite;
 
 import java.io.File;
 import java.io.IOException;
@@ -52,7 +52,7 @@ public class RustBridge {
       resourcePath = NATIVE_MACOS;
       tempSuffix = ".dylib";
     } else {
-      ExampleMod.LOGGER.warn(
+      Ferrite.LOGGER.warn(
           "rust_mod native library: unsupported OS \"{}\". Falling back to pure Java.",
           osName);
       return false;
@@ -63,7 +63,7 @@ public class RustBridge {
     // misleading "failed to load" one.
     InputStream in = RustBridge.class.getResourceAsStream(resourcePath);
     if (in == null) {
-      ExampleMod.LOGGER.error(
+      Ferrite.LOGGER.error(
           "rust_mod native not found in jar at {}. Jar built without native for this platform — running without native support.",
           resourcePath);
       return false;
@@ -76,10 +76,10 @@ public class RustBridge {
 
       System.load(tempFile.getAbsolutePath());
       nativePath = tempFile.getAbsolutePath();
-      ExampleMod.LOGGER.info("Loaded rust_mod from {}", tempFile.getAbsolutePath());
+      Ferrite.LOGGER.info("Loaded rust_mod from {}", tempFile.getAbsolutePath());
       return true;
     } catch (UnsatisfiedLinkError | IOException e) {
-      ExampleMod.LOGGER.error(
+      Ferrite.LOGGER.error(
           "rust_mod native library failed to load — falling back to Java. Reason: {}",
           e.getMessage());
       return false;

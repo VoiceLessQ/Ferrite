@@ -11,7 +11,7 @@ import net.minecraft.world.level.levelgen.Aquifer;
 import net.minecraft.world.level.levelgen.NoiseChunk;
 import net.minecraft.world.level.levelgen.NoiseRouter;
 
-import me.apika.apikaprobe.bridge.ExampleMod;
+import me.apika.apikaprobe.bridge.Ferrite;
 import me.apika.apikaprobe.worldgen.RustAquiferDispatch;
 import me.apika.apikaprobe.worldgen.RustAquiferSampler;
 
@@ -133,7 +133,7 @@ public abstract class AquiferRouteMixin {
         } catch (Throwable t) {
             // Any failure in the wrapping path = fall back to vanilla
             // so we never break chunkgen.
-            ExampleMod.LOGGER.warn(
+            Ferrite.LOGGER.warn(
                     "[aquifer-rust] wrapper construction failed for chunk ({},{}): {}",
                     chunkPos.x(), chunkPos.z(), t.toString());
             return vanilla;

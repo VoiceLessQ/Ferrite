@@ -632,7 +632,7 @@ mod tests {
     // ----------------------------------------------------------------
     // LegacyRandomSource parity fixtures (captured from vanilla 26.1.2
     // via `./gradlew captureLegacyRandomFixtures`). The capturer lives
-    // in src/main/java/me/apika/apikaprobe/tools/LegacyRandomFixtureCapture.java.
+    // in src/test/java/me/apika/apikaprobe/tools/LegacyRandomFixtureCapture.java.
     // ----------------------------------------------------------------
 
     /// First 5 raw `next(32)` outputs after `LegacyRandomSource(0)`.

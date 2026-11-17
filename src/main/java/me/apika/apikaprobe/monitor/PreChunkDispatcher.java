@@ -1,6 +1,6 @@
 package me.apika.apikaprobe.monitor;
 
-import me.apika.apikaprobe.bridge.ExampleMod;
+import me.apika.apikaprobe.bridge.Ferrite;
 
 import java.util.HashMap;
 import java.util.UUID;
@@ -64,7 +64,7 @@ public final class PreChunkDispatcher {
 	public static void register() {
 		ticketType = Registry.register(
 				BuiltInRegistries.TICKET_TYPE,
-				Identifier.fromNamespaceAndPath(ExampleMod.MOD_ID, "prechunk"),
+				Identifier.fromNamespaceAndPath(Ferrite.MOD_ID, "prechunk"),
 				new TicketType(80L, TicketType.FLAG_LOADING));
 		ServerTickEvents.END_SERVER_TICK.register(PreChunkDispatcher::onTick);
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) ->

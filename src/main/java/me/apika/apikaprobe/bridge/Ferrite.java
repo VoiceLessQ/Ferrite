@@ -46,7 +46,7 @@ import me.apika.apikaprobe.monitor.TargetScanMonitor;
 import me.apika.apikaprobe.monitor.TpsMonitor;
 import me.apika.apikaprobe.monitor.WorldTickMonitor;
 
-public class ExampleMod implements ModInitializer {
+public class Ferrite implements ModInitializer {
 	public static final String MOD_ID = "ferrite";
 	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 

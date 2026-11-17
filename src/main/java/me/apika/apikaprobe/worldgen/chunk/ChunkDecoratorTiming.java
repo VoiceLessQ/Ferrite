@@ -1,6 +1,6 @@
 package me.apika.apikaprobe.worldgen.chunk;
 
-import me.apika.apikaprobe.bridge.ExampleMod;
+import me.apika.apikaprobe.bridge.Ferrite;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;

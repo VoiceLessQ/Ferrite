@@ -3,6 +3,7 @@ package me.apika.apikaprobe.spatial;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLevelEvents;
@@ -43,7 +44,7 @@ public final class ColliderSkip {
 	public static long eligible;
 	public static long skipped;
 	public static long oracleWalks;
-	public static long oracleNonEmpty;
+	public static final AtomicLong oracleNonEmpty = new AtomicLong();
 	public static int sampleCounter;
 
 	public static void register() {

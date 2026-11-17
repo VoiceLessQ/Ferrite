@@ -42,6 +42,7 @@ pub extern "system" fn Java_me_apika_apikaprobe_RustBridge_benchRedstoneQueue<'l
         };
         // SAFETY: only reference taken over results_buf; pairs_buf is a
         // different buffer read through a shared slice.
+        // SAFETY: results_buf is sliced only here in this call.
         let results_bytes = match unsafe { get_byte_slice_mut(&env, &results_buf, count * 4) } {
             Some(s) => s,
             None => return,
@@ -82,6 +83,7 @@ fn get_byte_slice<'a, 'env>(
     let ptr = env.get_direct_buffer_address(buf).ok()?;
     let cap = env.get_direct_buffer_capacity(buf).ok()?;
     if cap < len { return None; }
+    // SAFETY: cap covers len, checked above.
     Some(unsafe { slice::from_raw_parts(ptr, len) })
 }
 
@@ -99,5 +101,6 @@ unsafe fn get_byte_slice_mut<'a, 'env>(
     let ptr = env.get_direct_buffer_address(buf).ok()?;
     let cap = env.get_direct_buffer_capacity(buf).ok()?;
     if cap < len { return None; }
+    // SAFETY: cap covers len, checked above; aliasing is the caller's contract.
     Some(unsafe { slice::from_raw_parts_mut(ptr, len) })
 }

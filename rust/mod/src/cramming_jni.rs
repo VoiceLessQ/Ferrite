@@ -51,6 +51,7 @@ pub extern "system" fn Java_me_apika_apikaprobe_RustBridge_computeCramming<'loca
             // can't apply stale accumulators from a prior tick.
             let safe_count = res_cap / std::mem::size_of::<CrammingResult>();
             if safe_count > 0 {
+                // SAFETY: safe_count is res_cap over the element size, so the slice fits.
                 let results = unsafe {
                     slice::from_raw_parts_mut(res_ptr as *mut CrammingResult, safe_count)
                 };
@@ -61,6 +62,7 @@ pub extern "system" fn Java_me_apika_apikaprobe_RustBridge_computeCramming<'loca
             return;
         }
 
+        // SAFETY: both capacities cover count, checked above; assumes an unsliced direct buffer, so the base is aligned.
         let requests: &[CrammingInput] =
             unsafe { slice::from_raw_parts(req_ptr as *const CrammingInput, count) };
         let results: &mut [CrammingResult] =

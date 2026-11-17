@@ -10,6 +10,7 @@ static POISONED: AtomicBool = AtomicBool::new(false);
 const EXCEPTION_CLASS: &str = "java/lang/IllegalStateException";
 
 /// On panic: poison, throw IllegalStateException, return `fallback`; poisoned calls skip `body`.
+/// Callers pass `env.unsafe_clone()`; the clone is only touched after `body` is done with the original.
 pub fn run<'local, T>(
     mut env: JNIEnv<'local>,
     name: &str,

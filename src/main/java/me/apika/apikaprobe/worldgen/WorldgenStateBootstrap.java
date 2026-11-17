@@ -1,6 +1,6 @@
 package me.apika.apikaprobe.worldgen;
 
-import me.apika.apikaprobe.bridge.ExampleMod;
+import me.apika.apikaprobe.bridge.Ferrite;
 import me.apika.apikaprobe.RustBridge;
 
 import java.lang.reflect.Method;
@@ -79,7 +79,7 @@ public final class WorldgenStateBootstrap {
 			try {
 				bootstrap(server, world);
 			} catch (Throwable t) {
-				ExampleMod.LOGGER.error(
+				Ferrite.LOGGER.error(
 						"[worldgen-init] bootstrap failed, Rust seed-driven dispatch will be unavailable",
 						t);
 			}
@@ -93,7 +93,7 @@ public final class WorldgenStateBootstrap {
 		long seed = world.getSeed();
 		capturedWorldSeed = seed;
 		if (!RustBridge.initWorldgenState(seed)) {
-			ExampleMod.LOGGER.warn(
+			Ferrite.LOGGER.warn(
 					"[worldgen-init] initWorldgenState returned false (seed={}) — Rust state already finalized?",
 					seed);
 			return;
@@ -107,7 +107,7 @@ public final class WorldgenStateBootstrap {
 		@SuppressWarnings("rawtypes")
 		Registry noiseRegistry = resolveNoiseRegistry(server);
 		if (noiseRegistry == null) {
-			ExampleMod.LOGGER.warn("[worldgen-init] NOISE_PARAMETERS registry missing — aborting");
+			Ferrite.LOGGER.warn("[worldgen-init] NOISE_PARAMETERS registry missing — aborting");
 			return;
 		}
 
@@ -154,12 +154,12 @@ public final class WorldgenStateBootstrap {
 
 		boolean finalized = RustBridge.finalizeWorldgenState();
 		if (!finalized) {
-			ExampleMod.LOGGER.warn(
+			Ferrite.LOGGER.warn(
 					"[worldgen-init] finalizeWorldgenState returned false ({} registered, {} failed)",
 					registered, failed);
 			return;
 		}
-		ExampleMod.LOGGER.info(
+		Ferrite.LOGGER.info(
 				"[worldgen-init] Rust worldgen state ready — seed={}, noises registered={}, biomes={}, dfs={}, failed={}",
 				seed, registered, biomeCount, dfCount, failed);
 
@@ -177,18 +177,18 @@ public final class WorldgenStateBootstrap {
 		if (avProp != null && !avProp.isEmpty()) {
 			try {
 				int n = Integer.parseInt(avProp);
-				ExampleMod.LOGGER.info("[autovalidate] starting (samples={})", n);
-				ExampleMod.LOGGER.info("[autovalidate] noise: {}",
+				Ferrite.LOGGER.info("[autovalidate] starting (samples={})", n);
+				Ferrite.LOGGER.info("[autovalidate] noise: {}",
 						WorldgenParity.runParityCheck(n, 10000));
-				ExampleMod.LOGGER.info("[autovalidate] biome: {}",
+				Ferrite.LOGGER.info("[autovalidate] biome: {}",
 						BiomeParity.runParityCheck(n));
-				ExampleMod.LOGGER.info("[autovalidate] density: {}",
+				Ferrite.LOGGER.info("[autovalidate] density: {}",
 						DensityParity.runAll(server, n));
-				ExampleMod.LOGGER.info("[autovalidate] complete");
+				Ferrite.LOGGER.info("[autovalidate] complete");
 			} catch (NumberFormatException nfe) {
-				ExampleMod.LOGGER.warn("[autovalidate] bad sample count: {}", avProp);
+				Ferrite.LOGGER.warn("[autovalidate] bad sample count: {}", avProp);
 			} catch (Throwable t) {
-				ExampleMod.LOGGER.error("[autovalidate] failure", t);
+				Ferrite.LOGGER.error("[autovalidate] failure", t);
 			}
 		}
 
@@ -204,7 +204,7 @@ public final class WorldgenStateBootstrap {
 				int cz = Integer.parseInt(parts[1].trim());
 				int radius = Integer.parseInt(parts[2].trim());
 				int total = (2 * radius + 1) * (2 * radius + 1);
-				ExampleMod.LOGGER.info("[autopregen] starting @ chunk ({}, {}) radius={} ({} chunks, inflight={})",
+				Ferrite.LOGGER.info("[autopregen] starting @ chunk ({}, {}) radius={} ({} chunks, inflight={})",
 						cx, cz, radius, total, me.apika.apikaprobe.worldgen.chunk.PregenDriver.maxInflight);
 				me.apika.apikaprobe.worldgen.chunk.PregenDriver.run(
 						server.overworld(), cx, cz, radius,
@@ -212,7 +212,7 @@ public final class WorldgenStateBootstrap {
 							@Override
 							public void onProgress(int done, int t, double rate) {
 								if (done % 500 == 0 || done == t) {
-									ExampleMod.LOGGER.info(String.format(
+									Ferrite.LOGGER.info(String.format(
 											"[autopregen] %d/%d chunks (%.1f/s)", done, t, rate));
 								}
 							}
@@ -220,16 +220,16 @@ public final class WorldgenStateBootstrap {
 							public void onComplete(int t) {
 								me.apika.apikaprobe.worldgen.chunk.PregenDriver d =
 										me.apika.apikaprobe.worldgen.chunk.PregenDriver.active();
-								ExampleMod.LOGGER.info("[autopregen] complete -- {} chunks ({} skipped as already generated)",
+								Ferrite.LOGGER.info("[autopregen] complete -- {} chunks ({} skipped as already generated)",
 										t, d != null ? d.skippedCount() : 0);
 							}
 							@Override
 							public void onCancelled(int done, int t) {
-								ExampleMod.LOGGER.info("[autopregen] cancelled -- {}/{} chunks", done, t);
+								Ferrite.LOGGER.info("[autopregen] cancelled -- {}/{} chunks", done, t);
 							}
 						});
 			} catch (RuntimeException e) {
-				ExampleMod.LOGGER.warn("[autopregen] bad property '{}' (want cx,cz,radius): {}", apProp, e.toString());
+				Ferrite.LOGGER.warn("[autopregen] bad property '{}' (want cx,cz,radius): {}", apProp, e.toString());
 			}
 		}
 	}
@@ -251,12 +251,12 @@ public final class WorldgenStateBootstrap {
 	private static int registerResolvedRouterClimateDfs(long seed) {
 		long[] expected = RustBridge.rootSeedsForSeed(seed);
 		if (expected == null || expected.length != 2) {
-			ExampleMod.LOGGER.warn("[worldgen-init] climate-router: rootSeedsForSeed returned bad value");
+			Ferrite.LOGGER.warn("[worldgen-init] climate-router: rootSeedsForSeed returned bad value");
 			return 0;
 		}
 		Object noiseConfig = WorldgenParity.findNoiseConfigBySeeds(expected[0], expected[1]);
 		if (noiseConfig == null) {
-			ExampleMod.LOGGER.info("[worldgen-init] climate-router: no matching RandomState captured (mixin order?)");
+			Ferrite.LOGGER.info("[worldgen-init] climate-router: no matching RandomState captured (mixin order?)");
 			return 0;
 		}
 		Object router = null;
@@ -351,7 +351,7 @@ public final class WorldgenStateBootstrap {
 		}
 		boolean syntheticOk = registerFullNoiseDensitySynthetic(finalDensityDf, fingerprintMap);
 
-		ExampleMod.LOGGER.info(
+		Ferrite.LOGGER.info(
 				"[worldgen-init] deep-marker walk: found={} registered={} failed={} mapSize={} fpMapSize={} synthetic={}",
 				totalDeepMarkers, totalDeepRegistered, totalDeepFailed, identityMap.size(), fingerprintMap.size(),
 				syntheticOk ? "ok" : "skipped");
@@ -366,7 +366,7 @@ public final class WorldgenStateBootstrap {
 			merged.addAll(registeredNames);
 			registeredDensityFunctionNames = Collections.unmodifiableList(merged);
 		}
-		ExampleMod.LOGGER.info(
+		Ferrite.LOGGER.info(
 				"[worldgen-init] climate-router: {} root DFs + {} deep markers registered ({})",
 				rootRegistered, totalDeepRegistered, registeredNames);
 		return rootRegistered + totalDeepRegistered;
@@ -431,15 +431,15 @@ public final class WorldgenStateBootstrap {
 				fdHex.append(Character.forDigit((fdArr[i] >> 4) & 0xF, 16));
 				fdHex.append(Character.forDigit(fdArr[i] & 0xF, 16));
 			}
-			ExampleMod.LOGGER.info(
+			Ferrite.LOGGER.info(
 					"[worldgen-init] synthetic fp prefix={} (composed len={}, fdLen={})",
 					fp.length() > 96 ? fp.substring(0, 96) + "..." : fp.toString(),
 					composed.length, fdLen);
-			ExampleMod.LOGGER.info(
+			Ferrite.LOGGER.info(
 					"[worldgen-init] finalDensity bytecode prefix={}", fdHex);
 			return true;
 		} catch (RuntimeException e) {
-			ExampleMod.LOGGER.warn(
+			Ferrite.LOGGER.warn(
 					"[worldgen-init] cellCache synthetic registration failed: {}", e.toString());
 			return false;
 		}
@@ -477,13 +477,13 @@ public final class WorldgenStateBootstrap {
 				if (getGenerator != null) break;
 			}
 			if (getGenerator == null) {
-				ExampleMod.LOGGER.warn("[worldgen-init] no generator accessor on {}", chunkManager.getClass().getName());
+				Ferrite.LOGGER.warn("[worldgen-init] no generator accessor on {}", chunkManager.getClass().getName());
 				return 0;
 			}
 			Object generator = getGenerator.invoke(chunkManager);
 			Method getBiomeSource = findMethod(generator.getClass(), "getBiomeSource");
 			if (getBiomeSource == null) {
-				ExampleMod.LOGGER.warn("[worldgen-init] no getBiomeSource() on {}", generator.getClass().getName());
+				Ferrite.LOGGER.warn("[worldgen-init] no getBiomeSource() on {}", generator.getClass().getName());
 				return 0;
 			}
 			Object biomeSource = getBiomeSource.invoke(generator);
@@ -508,19 +508,19 @@ public final class WorldgenStateBootstrap {
 								.append(m.getReturnType().getSimpleName()).append(", ");
 					}
 				}
-				ExampleMod.LOGGER.info(dump.toString());
+				Ferrite.LOGGER.info(dump.toString());
 				return 0;
 			}
 			parametersMethod.setAccessible(true);
-			ExampleMod.LOGGER.info("[worldgen-init] parameters-accessor matched: {}",
+			Ferrite.LOGGER.info("[worldgen-init] parameters-accessor matched: {}",
 					parametersMethod.getName());
 			Object parameterList = parametersMethod.invoke(biomeSource);
 			if (parameterList == null) {
-				ExampleMod.LOGGER.warn("[worldgen-init] {}() returned null",
+				Ferrite.LOGGER.warn("[worldgen-init] {}() returned null",
 						parametersMethod.getName());
 				return 0;
 			}
-			ExampleMod.LOGGER.info("[worldgen-init] parameter list type: {}",
+			Ferrite.LOGGER.info("[worldgen-init] parameter list type: {}",
 					parameterList.getClass().getName());
 
 			// Yarn renames Climate.ParameterList.values() → Entries.getEntries().
@@ -538,18 +538,18 @@ public final class WorldgenStateBootstrap {
 								.append(m.getReturnType().getSimpleName()).append(", ");
 					}
 				}
-				ExampleMod.LOGGER.info(dump.toString());
+				Ferrite.LOGGER.info(dump.toString());
 				return 0;
 			}
 			valuesMethod.setAccessible(true);
 			Object listObj = valuesMethod.invoke(parameterList);
 			if (!(listObj instanceof List<?> entries)) {
-				ExampleMod.LOGGER.warn("[worldgen-init] {}.values() returned {} (not a List)",
+				Ferrite.LOGGER.warn("[worldgen-init] {}.values() returned {} (not a List)",
 						parameterList.getClass().getSimpleName(),
 						listObj == null ? "null" : listObj.getClass().getSimpleName());
 				return 0;
 			}
-			ExampleMod.LOGGER.info("[worldgen-init] biome parameter list has {} entries",
+			Ferrite.LOGGER.info("[worldgen-init] biome parameter list has {} entries",
 					entries.size());
 
 			int n = entries.size();
@@ -577,7 +577,7 @@ public final class WorldgenStateBootstrap {
 
 			boolean ok = RustBridge.registerBiomeEntries(buf, n);
 			if (!ok) {
-				ExampleMod.LOGGER.warn("[worldgen-init] registerBiomeEntries returned false");
+				Ferrite.LOGGER.warn("[worldgen-init] registerBiomeEntries returned false");
 				return 0;
 			}
 			registeredBiomeNames = Collections.unmodifiableList(biomeNames);
@@ -589,7 +589,7 @@ public final class WorldgenStateBootstrap {
 			BiomeParity.captureBiomeSource(biomeSource);
 			return n;
 		} catch (ReflectiveOperationException | RuntimeException e) {
-			ExampleMod.LOGGER.warn("[worldgen-init] biome registration failed: {}", e.toString());
+			Ferrite.LOGGER.warn("[worldgen-init] biome registration failed: {}", e.toString());
 			return 0;
 		}
 	}
@@ -641,7 +641,7 @@ public final class WorldgenStateBootstrap {
 			try {
 				dfRegistryKey = registryKeysClass.getField("DENSITY_FUNCTION").get(null);
 			} catch (ReflectiveOperationException | RuntimeException e) {
-				ExampleMod.LOGGER.warn("[worldgen-init] Registries.DENSITY_FUNCTION missing: {}", e.toString());
+				Ferrite.LOGGER.warn("[worldgen-init] Registries.DENSITY_FUNCTION missing: {}", e.toString());
 				return 0;
 			}
 			// Pull the registry via the same accessor dance we use for noises.
@@ -671,7 +671,7 @@ public final class WorldgenStateBootstrap {
 				}
 			}
 			if (dfRegistry == null) {
-				ExampleMod.LOGGER.warn("[worldgen-init] could not resolve DENSITY_FUNCTION registry");
+				Ferrite.LOGGER.warn("[worldgen-init] could not resolve DENSITY_FUNCTION registry");
 				return 0;
 			}
 
@@ -704,12 +704,12 @@ public final class WorldgenStateBootstrap {
 				}
 			}
 			registeredDensityFunctionNames = Collections.unmodifiableList(names);
-			ExampleMod.LOGGER.info(
+			Ferrite.LOGGER.info(
 					"[worldgen-init] density functions: {} registered, {} failed",
 					registered, failed);
 			return registered;
 		} catch (ReflectiveOperationException | RuntimeException e) {
-			ExampleMod.LOGGER.warn("[worldgen-init] density function walk failed: {}", e.toString());
+			Ferrite.LOGGER.warn("[worldgen-init] density function walk failed: {}", e.toString());
 			return 0;
 		}
 	}
@@ -737,7 +737,7 @@ public final class WorldgenStateBootstrap {
 			// validator already — same picker logic).
 			Object noiseConfig = WorldgenParity.findOverworldNoiseConfig();
 			if (noiseConfig == null) {
-				ExampleMod.LOGGER.info("[worldgen-init] climate sampler: no matching overworld RandomState captured yet — unloaded biome lookup deferred");
+				Ferrite.LOGGER.info("[worldgen-init] climate sampler: no matching overworld RandomState captured yet — unloaded biome lookup deferred");
 				return;
 			}
 			// Common yarn names for the Climate.Sampler accessor.
@@ -750,7 +750,7 @@ public final class WorldgenStateBootstrap {
 					m.setAccessible(true);
 					sampler = m.invoke(noiseConfig);
 					if (sampler != null) {
-						ExampleMod.LOGGER.info("[worldgen-init] climate sampler accessor: {}", candidate);
+						Ferrite.LOGGER.info("[worldgen-init] climate sampler accessor: {}", candidate);
 						break;
 					}
 				}
@@ -764,12 +764,12 @@ public final class WorldgenStateBootstrap {
 								.append(m.getReturnType().getSimpleName()).append(", ");
 					}
 				}
-				ExampleMod.LOGGER.info(dump.toString());
+				Ferrite.LOGGER.info(dump.toString());
 				return;
 			}
 			BiomeParity.captureClimateSampler(sampler);
 		} catch (ReflectiveOperationException | RuntimeException e) {
-			ExampleMod.LOGGER.warn("[worldgen-init] climate sampler capture failed: {}", e.toString());
+			Ferrite.LOGGER.warn("[worldgen-init] climate sampler capture failed: {}", e.toString());
 		}
 	}
 
@@ -924,7 +924,7 @@ public final class WorldgenStateBootstrap {
 		if (params instanceof NormalNoise noise) {
 			var encoded = NormalNoise.DIRECT_CODEC.encodeStart(JsonOps.INSTANCE, noise).result();
 			if (encoded.isEmpty() || !encoded.get().isJsonObject()) {
-				ExampleMod.LOGGER.warn("[worldgen-init] NormalNoise did not encode to a JSON object");
+				Ferrite.LOGGER.warn("[worldgen-init] NormalNoise did not encode to a JSON object");
 				return null;
 			}
 			JsonObject json = encoded.get().getAsJsonObject();
@@ -947,7 +947,7 @@ public final class WorldgenStateBootstrap {
 			double[] amps = unpackAmplitudes(ampList);
 			return new NoiseParamsView(firstOctave, amps);
 		} catch (ReflectiveOperationException | RuntimeException e) {
-			ExampleMod.LOGGER.warn(
+			Ferrite.LOGGER.warn(
 					"[worldgen-init] could not read NoiseParameters record fields ({}): {}",
 					e.getClass().getSimpleName(), e.getMessage());
 			return null;

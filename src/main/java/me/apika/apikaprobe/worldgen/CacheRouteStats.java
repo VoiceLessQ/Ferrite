@@ -1,6 +1,6 @@
 package me.apika.apikaprobe.worldgen;
 
-import me.apika.apikaprobe.bridge.ExampleMod;
+import me.apika.apikaprobe.bridge.Ferrite;
 import me.apika.apikaprobe.RustBridge;
 
 import java.util.concurrent.ConcurrentHashMap;
@@ -77,7 +77,7 @@ public final class CacheRouteStats {
 		if (fpHex == null) return;
 		if (cellCacheFpDumped.compareAndSet(false, true)) {
 			String prefix = fpHex.length() > 96 ? fpHex.substring(0, 96) + "..." : fpHex;
-			ExampleMod.LOGGER.info("[cache-route] cellCache UNMATCHED fp={} (len={})",
+			Ferrite.LOGGER.info("[cache-route] cellCache UNMATCHED fp={} (len={})",
 					prefix, fpHex.length());
 		}
 	}
@@ -104,7 +104,7 @@ public final class CacheRouteStats {
 		} catch (ReflectiveOperationException ignored) {
 			sb.append("[direct] argument1 method N/A on ").append(root.getClass().getSimpleName()).append("\n");
 		}
-		ExampleMod.LOGGER.info(sb.toString());
+		Ferrite.LOGGER.info(sb.toString());
 	}
 
 	private static void dumpNode(StringBuilder sb, Object node, int depth, int maxDepth) {
@@ -144,7 +144,7 @@ public final class CacheRouteStats {
 	public static void recordUnmatchedShape(String cacheTypeSimpleName, String inputClassSimpleName) {
 		String key = cacheTypeSimpleName + ":" + inputClassSimpleName;
 		if (firstSeenUnmatched.putIfAbsent(key, Boolean.TRUE) == null) {
-			ExampleMod.LOGGER.info(
+			Ferrite.LOGGER.info(
 					"[cache-route] UNMATCHED: cache={} input={}",
 					cacheTypeSimpleName, inputClassSimpleName);
 		}
@@ -169,15 +169,15 @@ public final class CacheRouteStats {
 		if (matched) {
 			String key = cacheTypeSimpleName + ":" + rustName;
 			if (firstSeenPair.putIfAbsent(key, Boolean.TRUE) == null) {
-				ExampleMod.LOGGER.info("[cache-route] {} <-> {}", cacheTypeSimpleName, rustName);
+				Ferrite.LOGGER.info("[cache-route] {} <-> {}", cacheTypeSimpleName, rustName);
 			}
 		}
 		long n = totalCaptures.incrementAndGet();
 		if (n % SUMMARY_EVERY == 0) {
-			ExampleMod.LOGGER.info(summary());
-			ExampleMod.LOGGER.info(BulkInterpolatorFill.diagSummary());
-			ExampleMod.LOGGER.info(BulkChunkDensityFill.diagSummary());
-			ExampleMod.LOGGER.info(RustFinalDensityBufferWrapper.diagSummary());
+			Ferrite.LOGGER.info(summary());
+			Ferrite.LOGGER.info(BulkInterpolatorFill.diagSummary());
+			Ferrite.LOGGER.info(BulkChunkDensityFill.diagSummary());
+			Ferrite.LOGGER.info(RustFinalDensityBufferWrapper.diagSummary());
 		}
 	}
 

@@ -1,6 +1,6 @@
 package me.apika.apikaprobe.worldgen.chunk;
 
-import me.apika.apikaprobe.bridge.ExampleMod;
+import me.apika.apikaprobe.bridge.Ferrite;
 
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -68,7 +68,7 @@ public final class ChunkForcer {
 	public static void register() {
 		ticketType = Registry.register(
 				BuiltInRegistries.TICKET_TYPE,
-				Identifier.fromNamespaceAndPath(ExampleMod.MOD_ID, "chunkforce"),
+				Identifier.fromNamespaceAndPath(Ferrite.MOD_ID, "chunkforce"),
 				new TicketType(80L, TicketType.FLAG_LOADING));
 	}
 
@@ -150,7 +150,7 @@ public final class ChunkForcer {
 					// Fail open: a scan error (corrupt/locked region, IO worker
 					// shutdown) must not silently skip the chunk. Generate instead.
 					.exceptionally(t -> {
-						me.apika.apikaprobe.bridge.ExampleMod.LOGGER.warn(
+						me.apika.apikaprobe.bridge.Ferrite.LOGGER.warn(
 								"[pregen] status scan failed for chunk ({}, {}), generating anyway: {}",
 								cx, cz, t.toString());
 						return true;

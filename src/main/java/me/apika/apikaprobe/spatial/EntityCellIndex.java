@@ -1,5 +1,7 @@
 package me.apika.apikaprobe.spatial;
 
+import java.util.concurrent.atomic.AtomicLong;
+
 /**
  * Flags and counters for the entity spatial-query position filter.
  *
@@ -31,7 +33,7 @@ public final class EntityCellIndex {
 	public static long filteredOut;
 	public static long delivered;
 	public static long oracleChecks;
-	public static long oracleMismatches;
+	public static final AtomicLong oracleMismatches = new AtomicLong();
 	public static int queryCounter;
 	public static long typedQueries;
 	public static long typedScanned;

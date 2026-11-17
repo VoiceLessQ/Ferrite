@@ -54,6 +54,7 @@ pub extern "system" fn Java_me_apika_apikaprobe_RustBridge_computeRedstoneBfs<'l
             return 0;
         }
 
+        // SAFETY: both capacities cover count, checked above; assumes an unsliced direct buffer, so the base is aligned.
         let requests: &[RedstoneNode] =
             unsafe { slice::from_raw_parts(req_ptr as *const RedstoneNode, count) };
         let results: &mut [RedstoneResult] =

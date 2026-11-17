@@ -11,7 +11,7 @@ import java.util.Properties;
 
 import net.fabricmc.loader.api.FabricLoader;
 
-import me.apika.apikaprobe.bridge.ExampleMod;
+import me.apika.apikaprobe.bridge.Ferrite;
 import me.apika.apikaprobe.entity.CrammingDispatcher;
 import me.apika.apikaprobe.monitor.HopperHintMonitor;
 import me.apika.apikaprobe.monitor.MonitorLog;
@@ -50,13 +50,13 @@ public final class FerriteConfig {
 		try (Reader in = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
 			STATE.load(in);
 		} catch (IOException | IllegalArgumentException e) {
-			ExampleMod.LOGGER.warn("[config] could not read {}; using defaults: {}",
+			Ferrite.LOGGER.warn("[config] could not read {}; using defaults: {}",
 					path, e.getMessage());
 			STATE.clear();
 			return;
 		}
 		apply();
-		ExampleMod.LOGGER.info("[config] applied {} saved toggle(s) from {}",
+		Ferrite.LOGGER.info("[config] applied {} saved toggle(s) from {}",
 				STATE.size(), path);
 	}
 
@@ -86,7 +86,7 @@ public final class FerriteConfig {
 			switch (key) {
 				case KEY_CRAMMING, KEY_HOPPER, KEY_REDSTONE_AC,
 						KEY_LOG_MONITORS, KEY_LOG_MUTED -> {}
-				default -> ExampleMod.LOGGER.warn(
+				default -> Ferrite.LOGGER.warn(
 						"[config] unknown key \"{}\" in {} (ignored)", key, FILE_NAME);
 			}
 		}
@@ -123,7 +123,7 @@ public final class FerriteConfig {
 			Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING,
 					StandardCopyOption.ATOMIC_MOVE);
 		} catch (IOException e) {
-			ExampleMod.LOGGER.warn("[config] could not save {}: {}", path, e.getMessage());
+			Ferrite.LOGGER.warn("[config] could not save {}: {}", path, e.getMessage());
 		}
 	}
 }

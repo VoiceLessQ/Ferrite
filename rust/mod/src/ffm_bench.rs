@@ -48,8 +48,10 @@ pub extern "system" fn Java_me_apika_apikaprobe_RustBridge_ffmBenchSum<'local>(
     arr: JPrimitiveArray<'local, jint>,
 ) -> jlong {
     crate::ffi_guard::run(unsafe { env.unsafe_clone() }, "ffmBenchSum", 0, move || {
+        // SAFETY: no JNI call is made while the critical elements are held.
         let elems = unsafe { env.get_array_elements_critical(&arr, ReleaseMode::NoCopyBack) }
             .expect("ffmBenchSum: critical access");
+        // SAFETY: elems outlives the slice.
         let slice: &[i32] =
             unsafe { std::slice::from_raw_parts(elems.as_ptr() as *const i32, elems.len()) };
         sum_ints(slice)

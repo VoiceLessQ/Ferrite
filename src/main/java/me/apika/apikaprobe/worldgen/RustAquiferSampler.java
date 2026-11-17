@@ -1,6 +1,6 @@
 package me.apika.apikaprobe.worldgen;
 
-import me.apika.apikaprobe.bridge.ExampleMod;
+import me.apika.apikaprobe.bridge.Ferrite;
 import me.apika.apikaprobe.RustBridge;
 
 import java.lang.ref.Cleaner;
@@ -155,7 +155,7 @@ public final class RustAquiferSampler implements Aquifer {
                         GRID_SIDE_Z,
                         GRID_STRIDE_BLOCKS);
             } catch (Throwable t) {
-                ExampleMod.LOGGER.warn("[aquifer-rust] initAquifer threw: {}", t.toString());
+                Ferrite.LOGGER.warn("[aquifer-rust] initAquifer threw: {}", t.toString());
                 h = 0L;
             }
         }
@@ -207,7 +207,7 @@ public final class RustAquiferSampler implements Aquifer {
                 // Rate-limit logging — first ~20 mismatches verbose,
                 // then a count summary.
                 if (n <= 20 || (n & 0xFFFL) == 0) {
-                    ExampleMod.LOGGER.warn(
+                    Ferrite.LOGGER.warn(
                             "[aquifer-parity] block mismatch #{} at ({},{},{}) density={} : rust={} vanilla={}",
                             n, pos.blockX(), pos.blockY(), pos.blockZ(),
                             String.format("%.4f", density),
@@ -218,7 +218,7 @@ public final class RustAquiferSampler implements Aquifer {
             if (rustTick != vanillaTick) {
                 long n = RustAquiferDispatch.parityTickMismatch.incrementAndGet();
                 if (n <= 20 || (n & 0xFFFL) == 0) {
-                    ExampleMod.LOGGER.warn(
+                    Ferrite.LOGGER.warn(
                             "[aquifer-parity] tick mismatch #{} at ({},{},{}) : rust={} vanilla={}",
                             n, pos.blockX(), pos.blockY(), pos.blockZ(),
                             rustTick, vanillaTick);

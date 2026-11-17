@@ -1,6 +1,6 @@
 package me.apika.apikaprobe.worldgen;
 
-import me.apika.apikaprobe.bridge.ExampleMod;
+import me.apika.apikaprobe.bridge.Ferrite;
 import me.apika.apikaprobe.RustBridge;
 
 import java.io.ByteArrayOutputStream;
@@ -47,7 +47,7 @@ public final class DensityFunctionWalker {
 		try {
 			writeNode(baos, root);
 		} catch (RuntimeException e) {
-			ExampleMod.LOGGER.warn("[df-walker] encode root failed: {}", e.toString());
+			Ferrite.LOGGER.warn("[df-walker] encode root failed: {}", e.toString());
 			return null;
 		}
 		byte[] out = baos.toByteArray();
@@ -102,7 +102,7 @@ public final class DensityFunctionWalker {
 	private static void logRouting(Object node, String routedTo) {
 		String fqn = node.getClass().getName();
 		if (typeLog.putIfAbsent(fqn, routedTo) == null) {
-			ExampleMod.LOGGER.info("[df-walker] {} -> {}", fqn, routedTo);
+			Ferrite.LOGGER.info("[df-walker] {} -> {}", fqn, routedTo);
 		}
 	}
 
@@ -308,7 +308,7 @@ public final class DensityFunctionWalker {
 			new java.util.concurrent.ConcurrentHashMap<>();
 	private static void logUnknownOnce(String fqn) {
 		if (seenUnknown.putIfAbsent(fqn, Boolean.TRUE) == null) {
-			ExampleMod.LOGGER.warn("[df-walker] unknown DF type: {} — emitting CONSTANT(0) stub", fqn);
+			Ferrite.LOGGER.warn("[df-walker] unknown DF type: {} — emitting CONSTANT(0) stub", fqn);
 		}
 	}
 
@@ -344,7 +344,7 @@ public final class DensityFunctionWalker {
 			default -> -1;
 		};
 		if (opcode < 0) {
-			ExampleMod.LOGGER.warn("[df-walker] unknown LinearOperation specificType: {} on {}",
+			Ferrite.LOGGER.warn("[df-walker] unknown LinearOperation specificType: {} on {}",
 					specific, node.getClass().getName());
 			writeUnknown(out, "linear"); return;
 		}
@@ -370,7 +370,7 @@ public final class DensityFunctionWalker {
 			default -> -1;
 		};
 		if (opcode < 0) {
-			ExampleMod.LOGGER.warn("[df-walker] unknown binary op: {} on {}", typeName, node.getClass().getName());
+			Ferrite.LOGGER.warn("[df-walker] unknown binary op: {} on {}", typeName, node.getClass().getName());
 			writeUnknown(out, "binary"); return;
 		}
 		out.write(opcode);
@@ -393,7 +393,7 @@ public final class DensityFunctionWalker {
 			default -> -1;
 		};
 		if (opcode < 0) {
-			ExampleMod.LOGGER.warn("[df-walker] unknown mapped op: {} on {}", typeName, node.getClass().getName());
+			Ferrite.LOGGER.warn("[df-walker] unknown mapped op: {} on {}", typeName, node.getClass().getName());
 			writeUnknown(out, "mapped"); return;
 		}
 		out.write(opcode);
@@ -454,7 +454,7 @@ public final class DensityFunctionWalker {
 		// to extend the candidate name list.
 		String key = fromY + "/" + toY + "/" + fromV + "/" + toV;
 		if (seenYcg.putIfAbsent(key, Boolean.TRUE) == null) {
-			ExampleMod.LOGGER.info("[df-walker] YClampedGradient: fromY={} toY={} fromValue={} toValue={}",
+			Ferrite.LOGGER.info("[df-walker] YClampedGradient: fromY={} toY={} fromValue={} toValue={}",
 					fromY, toY, fromV, toV);
 		}
 		writeInt(out, fromY == null ? 0 : fromY);
@@ -552,7 +552,7 @@ public final class DensityFunctionWalker {
 		Double yFactor = readDoubleFieldAny(node, new String[]{"yFactor"});
 		Double smear = readDoubleFieldAny(node, new String[]{"smearScaleMultiplier"});
 		if (blendedNoiseLogged.compareAndSet(false, true)) {
-			ExampleMod.LOGGER.info(
+			Ferrite.LOGGER.info(
 					"[df-walker] encodeBlendedNoise on {}: xzScale={} yScale={} xzFactor={} yFactor={} smear={}",
 					node.getClass().getName(),
 					xzScale, yScale, xzFactor, yFactor, smear);
@@ -574,7 +574,7 @@ public final class DensityFunctionWalker {
 			case "TYPE1", "Type1", "type_1" -> RARITY_TYPE1;
 			case "TYPE2", "Type2", "type_2" -> RARITY_TYPE2;
 			default -> {
-				ExampleMod.LOGGER.warn("[df-walker] unknown rarity type: {}", rType);
+				Ferrite.LOGGER.warn("[df-walker] unknown rarity type: {}", rType);
 				yield RARITY_TYPE1;
 			}
 		};
@@ -708,14 +708,14 @@ public final class DensityFunctionWalker {
 							.append("():").append(m.getReturnType().getSimpleName());
 				}
 			}
-			ExampleMod.LOGGER.info(sb.toString());
+			Ferrite.LOGGER.info(sb.toString());
 			// Also list fields.
 			StringBuilder sf = new StringBuilder("[df-walker] Spline.Coordinate fields:");
 			for (java.lang.reflect.Field f : coord.getClass().getDeclaredFields()) {
 				sf.append(' ').append(f.getName()).append(':')
 						.append(f.getType().getSimpleName());
 			}
-			ExampleMod.LOGGER.info(sf.toString());
+			Ferrite.LOGGER.info(sf.toString());
 		}
 		// Try known accessor names (mojmap + likely yarn variants).
 		Object holder = invokeAny(coord, new String[]{

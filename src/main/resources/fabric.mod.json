@@ -16,10 +16,10 @@
 	"environment": "*",
 	"entrypoints": {
 		"main": [
-			"me.apika.apikaprobe.bridge.ExampleMod"
+			"me.apika.apikaprobe.bridge.Ferrite"
 		],
 		"client": [
-			"me.apika.apikaprobe.ExampleModClient"
+			"me.apika.apikaprobe.FerriteClient"
 		]
 	},
 	"mixins": [

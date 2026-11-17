@@ -147,7 +147,7 @@ public final class PregenDriver {
 						.whenComplete((generated, err) -> {
 							inflight.release();
 							if (err != null) {
-								me.apika.apikaprobe.bridge.ExampleMod.LOGGER.warn(
+								me.apika.apikaprobe.bridge.Ferrite.LOGGER.warn(
 										"[pregen] chunk ({}, {}) failed: {}",
 										pos.x(), pos.z(), err.toString());
 							} else if (Boolean.FALSE.equals(generated)) {

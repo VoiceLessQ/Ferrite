@@ -327,7 +327,7 @@ public final class SurfaceRuleEvaluator {
 				Class<?> reg = Class.forName("net.minecraft.core.registries.BuiltInRegistries");
 				Object br = reg.getField("BLOCK").get(null);
 				for (java.lang.reflect.Method m : br.getClass().getMethods()) {
-					if (m.getName().equals("getId") && m.getParameterCount() == 1) {
+					if (m.getName().equals("getKey") && m.getParameterCount() == 1) {
 						Object id = m.invoke(br, block);
 						if (id != null) return id.toString();
 					}

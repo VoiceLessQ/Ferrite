@@ -1,6 +1,6 @@
 package me.apika.apikaprobe.worldgen;
 
-import me.apika.apikaprobe.bridge.ExampleMod;
+import me.apika.apikaprobe.bridge.Ferrite;
 import me.apika.apikaprobe.RustBridge;
 
 import com.mojang.datafixers.util.Pair;
@@ -331,7 +331,7 @@ public final class BiomeParity {
 					firstFailT, firstFailH, firstFailC, firstFailE, firstFailD, firstFailW,
 					firstFailRust, firstFailYarn);
 		}
-		ExampleMod.LOGGER.info(summary);
+		Ferrite.LOGGER.info(summary);
 		return summary;
 	}
 

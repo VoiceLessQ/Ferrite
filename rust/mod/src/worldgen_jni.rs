@@ -76,6 +76,7 @@ pub extern "system" fn Java_me_apika_apikaprobe_RustBridge_registerNoiseParamete
             };
             // Host byte order — both Rust and Java use little-endian on
             // x86_64/aarch64. Same convention as `surface_jni::evaluateSurfaceRule`.
+            // SAFETY: read_buffer checked amp_byte_len bytes, which is amp_count * 8.
             let f64_slice: &[f64] =
                 unsafe { slice::from_raw_parts(amp_bytes.as_ptr() as *const f64, amp_count) };
             f64_slice.to_vec()
@@ -930,6 +931,7 @@ fn write_buffer<'a, 'local>(
     if cap < len {
         return None;
     }
+    // SAFETY: cap covers len, checked above.
     Some(unsafe { slice::from_raw_parts_mut(ptr, len) })
 }
 
@@ -946,5 +948,6 @@ fn read_buffer<'a, 'local>(
     if cap < len {
         return None;
     }
+    // SAFETY: cap covers len, checked above.
     Some(unsafe { slice::from_raw_parts(ptr, len) })
 }

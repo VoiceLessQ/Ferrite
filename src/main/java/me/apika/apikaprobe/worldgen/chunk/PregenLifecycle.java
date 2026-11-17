@@ -1,6 +1,6 @@
 package me.apika.apikaprobe.worldgen.chunk;
 
-import me.apika.apikaprobe.bridge.ExampleMod;
+import me.apika.apikaprobe.bridge.Ferrite;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -69,7 +69,7 @@ public final class PregenLifecycle {
 		Path worldDir = server.getWorldPath(LevelResource.ROOT);
 		Path snapshotFile = worldDir.resolve(PregenSnapshot.SNAPSHOT_FILE);
 		Path doneMarker = worldDir.resolve(PregenSnapshot.DONE_MARKER);
-		ExampleMod.LOGGER.info(
+		Ferrite.LOGGER.info(
 				"[ferrite-pregen] SERVER_STARTED: worldName='{}' worldDir={} snapshotExists={} doneMarkerExists={}",
 				worldName, worldDir, Files.exists(snapshotFile), Files.exists(doneMarker));
 
@@ -77,7 +77,7 @@ public final class PregenLifecycle {
 		Optional<PregenSnapshot> resume = PregenSnapshot.readFrom(snapshotFile);
 		if (resume.isPresent()) {
 			PregenSnapshot snap = resume.get();
-			ExampleMod.LOGGER.info(
+			Ferrite.LOGGER.info(
 					"[ferrite-pregen] resuming from snapshot @ chunk ({}, {}) radius={} (already done {}/{})",
 					snap.centerX(), snap.centerZ(), snap.radius(),
 					snap.iteratorState().emitted(),
@@ -115,7 +115,7 @@ public final class PregenLifecycle {
 		try {
 			int r = Integer.parseInt(raw.trim());
 			if (r < PregenWorldOptions.RADIUS_MIN || r > PregenWorldOptions.RADIUS_MAX) {
-				ExampleMod.LOGGER.warn(
+				Ferrite.LOGGER.warn(
 						"[ferrite-pregen] {}={} out of range [{}-{}]; ignoring",
 						PROPERTY_RADIUS, r,
 						PregenWorldOptions.RADIUS_MIN, PregenWorldOptions.RADIUS_MAX);
@@ -123,7 +123,7 @@ public final class PregenLifecycle {
 			}
 			return r;
 		} catch (NumberFormatException e) {
-			ExampleMod.LOGGER.warn(
+			Ferrite.LOGGER.warn(
 					"[ferrite-pregen] {}={} is not an integer; ignoring",
 					PROPERTY_RADIUS, raw);
 			return null;
@@ -138,7 +138,7 @@ public final class PregenLifecycle {
 		int cz = spawn.getZ() >> 4;
 		int total = (2 * radius + 1) * (2 * radius + 1);
 
-		ExampleMod.LOGGER.info(
+		Ferrite.LOGGER.info(
 				"[ferrite-pregen] starting pre-gen ({}) @ chunk ({}, {}) radius={} ({} chunks)",
 				source, cx, cz, radius, total);
 
@@ -191,7 +191,7 @@ public final class PregenLifecycle {
 			}
 			if (done % 100 == 0 || done == total) {
 				double eta = rate > 0 ? (total - done) / rate : 0;
-				ExampleMod.LOGGER.info(String.format(
+				Ferrite.LOGGER.info(String.format(
 						"[ferrite-pregen] %d/%d chunks (%.1f/s, ETA %.0fs)",
 						done, total, rate, eta));
 			}
@@ -199,13 +199,13 @@ public final class PregenLifecycle {
 
 		@Override
 		public void onComplete(int total) {
-			ExampleMod.LOGGER.info("[ferrite-pregen] complete -- {} chunks", total);
+			Ferrite.LOGGER.info("[ferrite-pregen] complete -- {} chunks", total);
 			clearBossBar();
 		}
 
 		@Override
 		public void onCancelled(int done, int total) {
-			ExampleMod.LOGGER.info("[ferrite-pregen] cancelled -- {}/{} chunks (resume on next launch)", done, total);
+			Ferrite.LOGGER.info("[ferrite-pregen] cancelled -- {}/{} chunks (resume on next launch)", done, total);
 			clearBossBar();
 		}
 	}
@@ -234,7 +234,7 @@ public final class PregenLifecycle {
 				new PregenSnapshot(worldName, centerX, centerZ, radius, state)
 						.writeTo(snapshotFile);
 			} catch (IOException e) {
-				ExampleMod.LOGGER.warn("[ferrite-pregen] checkpoint write failed: {}",
+				Ferrite.LOGGER.warn("[ferrite-pregen] checkpoint write failed: {}",
 						e.getMessage());
 			}
 		}
@@ -249,7 +249,7 @@ public final class PregenLifecycle {
 							"Ferrite pre-gen completed for radius=" + radius
 									+ " centered @ chunk (" + centerX + "," + centerZ + ")\n");
 				} catch (IOException e) {
-					ExampleMod.LOGGER.warn(
+					Ferrite.LOGGER.warn(
 							"[ferrite-pregen] finalize file ops failed: {}", e.getMessage());
 				}
 			}

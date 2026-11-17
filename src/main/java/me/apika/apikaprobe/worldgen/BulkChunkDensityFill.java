@@ -1,6 +1,6 @@
 package me.apika.apikaprobe.worldgen;
 
-import me.apika.apikaprobe.bridge.ExampleMod;
+import me.apika.apikaprobe.bridge.Ferrite;
 import me.apika.apikaprobe.RustBridge;
 
 import java.util.concurrent.ConcurrentHashMap;
@@ -55,7 +55,7 @@ public final class BulkChunkDensityFill {
 	public static void recordTypeNameOnce(String typeName) {
 		if (typeName == null) return;
 		if (seenTypeNames.putIfAbsent(typeName, Boolean.TRUE) == null) {
-			ExampleMod.LOGGER.info("[bulk-chunk-density] saw Wrapping.type.toString() = {}", typeName);
+			Ferrite.LOGGER.info("[bulk-chunk-density] saw Wrapping.type.toString() = {}", typeName);
 		}
 	}
 

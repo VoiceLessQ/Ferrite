@@ -179,7 +179,7 @@ public final class EntityQueryMonitor {
 			long elig = me.apika.apikaprobe.spatial.ColliderSkip.eligible;
 			long skip = me.apika.apikaprobe.spatial.ColliderSkip.skipped;
 			long walks = me.apika.apikaprobe.spatial.ColliderSkip.oracleWalks;
-			long nonEmpty = me.apika.apikaprobe.spatial.ColliderSkip.oracleNonEmpty;
+			long nonEmpty = me.apika.apikaprobe.spatial.ColliderSkip.oracleNonEmpty.get();
 			me.apika.apikaprobe.spatial.ColliderSkip.eligible = 0;
 			me.apika.apikaprobe.spatial.ColliderSkip.skipped = 0;
 			me.apika.apikaprobe.spatial.ColliderSkip.oracleWalks = 0;
@@ -195,7 +195,7 @@ public final class EntityQueryMonitor {
 			long filtered = me.apika.apikaprobe.spatial.EntityCellIndex.filteredOut;
 			long delivered = me.apika.apikaprobe.spatial.EntityCellIndex.delivered;
 			long oChecks = me.apika.apikaprobe.spatial.EntityCellIndex.oracleChecks;
-			long oMiss = me.apika.apikaprobe.spatial.EntityCellIndex.oracleMismatches;
+			long oMiss = me.apika.apikaprobe.spatial.EntityCellIndex.oracleMismatches.get();
 			long tQueries = me.apika.apikaprobe.spatial.EntityCellIndex.typedQueries;
 			long tScanned = me.apika.apikaprobe.spatial.EntityCellIndex.typedScanned;
 			me.apika.apikaprobe.spatial.EntityCellIndex.scanned = 0;

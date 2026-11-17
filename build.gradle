@@ -252,7 +252,7 @@ tasks.withType(JavaCompile).configureEach {
 tasks.register('captureLegacyRandomFixtures', JavaExec) {
 	group = 'verification'
 	description = 'Print Rust fixture constants for xoroshiro::LegacyRandomSource parity tests'
-	classpath = sourceSets.main.runtimeClasspath
+	classpath = sourceSets.test.runtimeClasspath
 	mainClass = 'me.apika.apikaprobe.tools.LegacyRandomFixtureCapture'
 	standardOutput = System.out
 }

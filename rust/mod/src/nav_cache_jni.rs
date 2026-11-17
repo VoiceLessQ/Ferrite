@@ -45,6 +45,7 @@ pub extern "system" fn Java_me_apika_apikaprobe_RustBridge_navFillSection<'local
     crate::ffi_guard::run(unsafe { env.unsafe_clone() }, "navFillSection", (), move || {
         let Some(ptr) = env.get_direct_buffer_address(&cell_data).ok() else { return };
         let Some(cap) = env.get_direct_buffer_capacity(&cell_data).ok() else { return };
+        // SAFETY: ptr and cap come from the same direct buffer.
         let raw = unsafe { slice::from_raw_parts(ptr, cap) };
         let id = SectionId { chunk_x, section_y, chunk_z };
         nav_cache_storage::fill_section(id, raw);

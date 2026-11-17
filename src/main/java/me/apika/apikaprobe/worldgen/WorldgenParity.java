@@ -1,6 +1,6 @@
 package me.apika.apikaprobe.worldgen;
 
-import me.apika.apikaprobe.bridge.ExampleMod;
+import me.apika.apikaprobe.bridge.Ferrite;
 import me.apika.apikaprobe.RustBridge;
 
 import java.lang.reflect.Method;
@@ -123,7 +123,7 @@ public final class WorldgenParity {
 			}
 		}
 		if (noiseConfig == null) {
-			ExampleMod.LOGGER.warn("[parity] no RandomState matched Rust root seeds ({},{}); tried: {}",
+			Ferrite.LOGGER.warn("[parity] no RandomState matched Rust root seeds ({},{}); tried: {}",
 					rustLo0, rustHi0, triedList);
 			return "[parity] could not find matching RandomState (see log)";
 		}
@@ -144,12 +144,12 @@ public final class WorldgenParity {
 		long rustHi = RustBridge.worldgenRootSeedHi();
 		long[] yarnSeeds = readYarnRootFactorySeeds(noiseConfig);
 		if (yarnSeeds != null) {
-			ExampleMod.LOGGER.info(
+			Ferrite.LOGGER.info(
 					"[parity] root factory — rust=({},{}) yarn=({},{}) matches={}",
 					rustLo, rustHi, yarnSeeds[0], yarnSeeds[1],
 					(rustLo == yarnSeeds[0]) && (rustHi == yarnSeeds[1]));
 		} else {
-			ExampleMod.LOGGER.info("[parity] root factory — rust=({},{}) yarn=<reflection failed>",
+			Ferrite.LOGGER.info("[parity] root factory — rust=({},{}) yarn=<reflection failed>",
 					rustLo, rustHi);
 		}
 
@@ -216,17 +216,17 @@ public final class WorldgenParity {
 			}
 		}
 
-		ExampleMod.LOGGER.info(String.format(
+		Ferrite.LOGGER.info(String.format(
 				"[parity] samples=%d noises=%d pass=%d fail=%d worst=%s @(%.1f,%.1f,%.1f) rust=%.6f yarn=%.6f diff=%.6e",
 				sampleCount, names.size(), pass, fail,
 				worstName.isEmpty() ? "-" : worstName,
 				worstX, worstY, worstZ, worstRust, worstYarn, worstDiff));
 		int shown = Math.min(failures.size(), 10);
 		for (int i = 0; i < shown; i++) {
-			ExampleMod.LOGGER.warn("[parity]   fail: {}", failures.get(i));
+			Ferrite.LOGGER.warn("[parity]   fail: {}", failures.get(i));
 		}
 		if (failures.size() > shown) {
-			ExampleMod.LOGGER.warn("[parity]   ... {} more failures", failures.size() - shown);
+			Ferrite.LOGGER.warn("[parity]   ... {} more failures", failures.size() - shown);
 		}
 		return String.format("[parity] %d noises, %d pass, %d fail, worst=%.3e (%s)",
 				names.size(), pass, fail, worstDiff, worstName.isEmpty() ? "-" : worstName);
@@ -249,7 +249,7 @@ public final class WorldgenParity {
 		for (String hint : typeHints) {
 			factory = findFieldByType(noiseConfig, hint);
 			if (factory != null) {
-				ExampleMod.LOGGER.info("[parity] yarn random factory field type match: {} ({})",
+				Ferrite.LOGGER.info("[parity] yarn random factory field type match: {} ({})",
 						hint, factory.getClass().getName());
 				break;
 			}
@@ -265,7 +265,7 @@ public final class WorldgenParity {
 				}
 				cls = cls.getSuperclass();
 			}
-			ExampleMod.LOGGER.info(sb.toString());
+			Ferrite.LOGGER.info(sb.toString());
 			return null;
 		}
 		Long lo = readLongField(factory, new String[]{"seedLo", "field_38400", "seedLow", "seed_lo"});
@@ -282,7 +282,7 @@ public final class WorldgenParity {
 				}
 				cls = cls.getSuperclass();
 			}
-			ExampleMod.LOGGER.info(sb.toString());
+			Ferrite.LOGGER.info(sb.toString());
 			return null;
 		}
 		return new long[]{lo, hi};
@@ -366,7 +366,7 @@ public final class WorldgenParity {
 						"getOrCreateNoise", "getOrCreateSampler");
 				if (identifierOf == null || registryKeyOf == null || noiseParamsRegistryKey == null
 						|| getOrCreateSampler == null) {
-					ExampleMod.LOGGER.warn(
+					Ferrite.LOGGER.warn(
 							"[parity] resolve missing accessor: idOf={} keyOf={} regKey={} getNoise={}",
 							identifierOf, registryKeyOf, noiseParamsRegistryKey, getOrCreateSampler);
 					return null;
@@ -375,7 +375,7 @@ public final class WorldgenParity {
 				Object probeKey = registryKeyOf.invoke(null, noiseParamsRegistryKey, probeId);
 				Object probeSampler = getOrCreateSampler.invoke(noiseConfig, probeKey);
 				if (probeSampler == null) {
-					ExampleMod.LOGGER.warn("[parity] probe sampler (minecraft:temperature) resolved to null");
+					Ferrite.LOGGER.warn("[parity] probe sampler (minecraft:temperature) resolved to null");
 					return null;
 				}
 				// 26.1.2: NormalNoise.getValue (was sample in older yarn).
@@ -383,14 +383,14 @@ public final class WorldgenParity {
 						new Class<?>[]{double.class, double.class, double.class},
 						"getValue", "sample", "get");
 				if (sampleMethod == null) {
-					ExampleMod.LOGGER.warn("[parity] no sample method on {}",
+					Ferrite.LOGGER.warn("[parity] no sample method on {}",
 							probeSampler.getClass().getName());
 					return null;
 				}
 				return new YarnSampler(noiseConfig, identifierOf, registryKeyOf,
 						noiseParamsRegistryKey, getOrCreateSampler, sampleMethod);
 			} catch (ReflectiveOperationException | RuntimeException e) {
-				ExampleMod.LOGGER.warn("[parity] resolve failed: {}", e.getMessage());
+				Ferrite.LOGGER.warn("[parity] resolve failed: {}", e.getMessage());
 				return null;
 			}
 		}

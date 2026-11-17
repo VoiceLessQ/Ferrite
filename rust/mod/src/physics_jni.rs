@@ -65,6 +65,7 @@ pub extern "system" fn Java_me_apika_apikaprobe_RustBridge_computeEntityPhysics<
                     // controls its own result buffer sizing — this is a bug there
         }
 
+        // SAFETY: res_cap covers count results, checked above.
         let results: &mut [EntityResult] = unsafe {
             slice::from_raw_parts_mut(res_ptr as *mut EntityResult, count)
         };
@@ -97,8 +98,10 @@ pub extern "system" fn Java_me_apika_apikaprobe_RustBridge_computeEntityPhysics<
 
         // --- Parse snapshot ----------------------------------------------------
 
+        // SAFETY: ptr and cap come from the same direct buffer.
         let snap_bytes: &[u8] =
             unsafe { slice::from_raw_parts(snap_ptr as *const u8, snap_cap) };
+        // SAFETY: the layout contract is on parse_snapshot; PhysicsHandoff.java writes it.
         let snapshot = match unsafe { parse_snapshot(snap_bytes) } {
             Some(s) => s,
             None => {
@@ -109,6 +112,7 @@ pub extern "system" fn Java_me_apika_apikaprobe_RustBridge_computeEntityPhysics<
 
         // --- Cast request slice ------------------------------------------------
 
+        // SAFETY: req_cap covers count requests, checked above.
         let requests: &[EntityRequest] = unsafe {
             slice::from_raw_parts(req_ptr as *const EntityRequest, count)
         };

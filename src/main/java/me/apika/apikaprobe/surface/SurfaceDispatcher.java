@@ -1,6 +1,6 @@
 package me.apika.apikaprobe.surface;
 
-import me.apika.apikaprobe.bridge.ExampleMod;
+import me.apika.apikaprobe.bridge.Ferrite;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.core.BlockPos;
 
@@ -316,7 +316,7 @@ public final class SurfaceDispatcher {
 		long now = System.nanoTime();
 		if (now - lastReportNs < REPORT_INTERVAL_NS) return;
 		lastReportNs = now;
-		ExampleMod.LOGGER.info(
+		Ferrite.LOGGER.info(
 			"[surface-dispatch] batches={} positions={} overflow={} lastBatchWritten={}",
 			batchesProcessed, positionsProcessed, overflowCount, writtenLast);
 	}

@@ -1,6 +1,6 @@
 package me.apika.apikaprobe.mixin.client;
 
-import me.apika.apikaprobe.bridge.ExampleMod;
+import me.apika.apikaprobe.bridge.Ferrite;
 import me.apika.apikaprobe.worldgen.chunk.PregenWorldOptions;
 
 import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
@@ -29,7 +29,7 @@ public abstract class CreateWorldScreenPregenMixin {
 		String folder = uiState.getTargetFolder();
 		String displayName = uiState.getName() != null ? uiState.getName().trim() : null;
 		int radius = PregenWorldOptions.getUiRadius();
-		ExampleMod.LOGGER.info(
+		Ferrite.LOGGER.info(
 				"[ferrite-pregen] onCreate: enabled={} folder='{}' displayName='{}' radius={}",
 				enabled, folder, displayName, radius);
 		if (!enabled) {

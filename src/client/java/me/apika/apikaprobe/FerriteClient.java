@@ -2,7 +2,7 @@ package me.apika.apikaprobe;
 
 import net.fabricmc.api.ClientModInitializer;
 
-public class ExampleModClient implements ClientModInitializer {
+public class FerriteClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		ClientLagMonitor.register();

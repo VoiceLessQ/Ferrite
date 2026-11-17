@@ -2,7 +2,7 @@ package me.apika.apikaprobe.surface;
 
 import java.util.concurrent.atomic.AtomicLong;
 
-import me.apika.apikaprobe.bridge.ExampleMod;
+import me.apika.apikaprobe.bridge.Ferrite;
 import me.apika.apikaprobe.mixin.MaterialRuleContextAccessor;
 import me.apika.apikaprobe.mixin.MaterialRuleContextInvoker;
 
@@ -291,7 +291,7 @@ public final class SurfaceValidator {
 			mhGetSeaLevel = mhSea.asType(
 					java.lang.invoke.MethodType.methodType(int.class, Object.class));
 		} catch (ReflectiveOperationException e) {
-			ExampleMod.LOGGER.warn("[surface-dispatch] fast reader resolve failed: {}", e.toString());
+			Ferrite.LOGGER.warn("[surface-dispatch] fast reader resolve failed: {}", e.toString());
 		}
 	}
 
@@ -629,13 +629,13 @@ public final class SurfaceValidator {
 		randomNextFloatMethod = null;
 		cachedFactorySeedsBuf = null; // invalidate Rust-side factory seeds buffer
 		cachedFactorySeedCount = 0;
-		ExampleMod.LOGGER.info("[surface-validate] installed compiled tree (bytecode={} bytes, hasFallback={})",
+		Ferrite.LOGGER.info("[surface-validate] installed compiled tree (bytecode={} bytes, hasFallback={})",
 				tree.bytecode().length, tree.hasFallback());
 	}
 
 	public static void uninstall() {
 		cachedTree = null;
-		ExampleMod.LOGGER.info("[surface-validate] uninstalled — final stats: " + statsLine());
+		Ferrite.LOGGER.info("[surface-validate] uninstalled — final stats: " + statsLine());
 	}
 
 	private static void resetStats() {
@@ -728,7 +728,7 @@ public final class SurfaceValidator {
 			SurfaceRuleEvaluator.setCurrentXZ(x, z);
 			ourResult = SurfaceRuleEvaluator.evaluate(tree, ctx, sampler);
 		} catch (RuntimeException e) {
-			ExampleMod.LOGGER.warn("[surface-validate] evaluator threw at ({},{},{}): {}",
+			Ferrite.LOGGER.warn("[surface-validate] evaluator threw at ({},{},{}): {}",
 					x, y, z, e.toString());
 			return;
 		}
@@ -749,11 +749,11 @@ public final class SurfaceValidator {
 			} else {
 				long rd = rustJavaDivergence.incrementAndGet();
 				if (rd <= 50) {
-					ExampleMod.LOGGER.warn(
+					Ferrite.LOGGER.warn(
 						"[surface-validate] JAVA≠RUST #{} at ({},{},{}) java={} rust={} biome={}",
 						rd, x, y, z, javaName, rustName, ctx.biomeName());
 				} else if (rd == 51) {
-					ExampleMod.LOGGER.warn("[surface-validate] suppressing further JAVA≠RUST lines (>50)");
+					Ferrite.LOGGER.warn("[surface-validate] suppressing further JAVA≠RUST lines (>50)");
 				}
 			}
 		}
@@ -772,14 +772,14 @@ public final class SurfaceValidator {
 			// log only the first 50, then suppress.
 			long mm = mismatches.get();
 			if (mm <= 50) {
-				ExampleMod.LOGGER.warn(
+				Ferrite.LOGGER.warn(
 					"[surface-validate] mismatch #{} at ({},{},{}) vanilla={} eval={} biome={} runDepth={} stoneAbove={} stoneBelow={} fluid={} blockY={}",
 					mm, x, y, z, vName, oName,
 					ctx.biomeName(), ctx.runDepth(),
 					ctx.stoneDepthAbove(), ctx.stoneDepthBelow(),
 					ctx.fluidHeight(), ctx.blockY());
 			} else if (mm == 51) {
-				ExampleMod.LOGGER.warn("[surface-validate] suppressing further mismatch lines (>50)");
+				Ferrite.LOGGER.warn("[surface-validate] suppressing further mismatch lines (>50)");
 			}
 			// Trace-on-next-mismatch: dump the full opcode trace from the
 			// Java evaluator to surface exactly which condition diverged.
@@ -787,17 +787,17 @@ public final class SurfaceValidator {
 				traceNextMismatch = false;
 				java.util.List<String> trace = new java.util.ArrayList<>(64);
 				Object traced = SurfaceRuleEvaluator.evaluateWithTrace(tree, ctx, trace);
-				ExampleMod.LOGGER.warn(
+				Ferrite.LOGGER.warn(
 					"[surface-validate] === TRACE at ({},{},{}) vanilla={} eval={} traced={} ===",
 					x, y, z, vName, oName, stringify(traced));
-				ExampleMod.LOGGER.warn("[surface-validate]   ctx: biome={} blockY={} runDepth={} stoneAbove={} stoneBelow={} fluid={} isCold={} surfH={}",
+				Ferrite.LOGGER.warn("[surface-validate]   ctx: biome={} blockY={} runDepth={} stoneAbove={} stoneBelow={} fluid={} isCold={} surfH={}",
 					ctx.biomeName(), ctx.blockY(), ctx.runDepth(),
 					ctx.stoneDepthAbove(), ctx.stoneDepthBelow(),
 					ctx.fluidHeight(), ctx.isCold(), ctx.surfaceHeight());
 				for (String line : trace) {
-					ExampleMod.LOGGER.warn("[surface-validate]   {}", line);
+					Ferrite.LOGGER.warn("[surface-validate]   {}", line);
 				}
-				ExampleMod.LOGGER.warn("[surface-validate] === END TRACE ===");
+				Ferrite.LOGGER.warn("[surface-validate] === END TRACE ===");
 			}
 		}
 	}
@@ -812,7 +812,7 @@ public final class SurfaceValidator {
 					Class<?> registries = Class.forName("net.minecraft.core.registries.BuiltInRegistries");
 					Object reg = registries.getField("BLOCK").get(null);
 					for (java.lang.reflect.Method m : reg.getClass().getMethods()) {
-						if (m.getName().equals("getId") && m.getParameterCount() == 1) {
+						if (m.getName().equals("getKey") && m.getParameterCount() == 1) {
 							Object id = m.invoke(reg, block);
 							if (id != null) return id.toString();
 						}
@@ -1104,7 +1104,7 @@ public final class SurfaceValidator {
 			}
 		}
 		if (splitMethod == null || nextFloatMethod == null) {
-			ExampleMod.LOGGER.warn("[surface-validate] could not resolve PositionalRandomFactory.split / RandomSource.nextFloat — gradient sampler disabled");
+			Ferrite.LOGGER.warn("[surface-validate] could not resolve PositionalRandomFactory.split / RandomSource.nextFloat — gradient sampler disabled");
 			return null;
 		}
 
@@ -1144,7 +1144,7 @@ public final class SurfaceValidator {
 
 		Object noiseConfig = readField(ruleContext, "noiseConfig");
 		if (noiseConfig == null) {
-			ExampleMod.LOGGER.warn(
+			Ferrite.LOGGER.warn(
 				"[surface-validate] noiseConfig field not found on {} — vert-gradient PRNG disabled",
 				ruleContext.getClass().getName());
 			return splitters;
@@ -1158,7 +1158,7 @@ public final class SurfaceValidator {
 			identifierOf = identifierClass.getMethod("of", String.class);
 			getOrCreateRandomDeriver = noiseConfig.getClass().getMethod("getOrCreateRandomDeriver", identifierClass);
 		} catch (ReflectiveOperationException e) {
-			ExampleMod.LOGGER.warn(
+			Ferrite.LOGGER.warn(
 				"[surface-validate] could not resolve random-deriver API ({}) — vert-gradient PRNG disabled",
 				e.getClass().getSimpleName());
 			return splitters;
@@ -1174,14 +1174,14 @@ public final class SurfaceValidator {
 					splitters[i] = splitter;
 					resolved++;
 				} else {
-					ExampleMod.LOGGER.warn("[surface-validate] random_name '{}' resolved to null splitter", name);
+					Ferrite.LOGGER.warn("[surface-validate] random_name '{}' resolved to null splitter", name);
 				}
 			} catch (ReflectiveOperationException | RuntimeException e) {
-				ExampleMod.LOGGER.warn("[surface-validate] random_name '{}' failed: {}",
+				Ferrite.LOGGER.warn("[surface-validate] random_name '{}' failed: {}",
 					name, e.getCause() == null ? e.getMessage() : e.getCause().getMessage());
 			}
 		}
-		ExampleMod.LOGGER.info(
+		Ferrite.LOGGER.info(
 			"[surface-validate] gradient PRNG cache built: {}/{} random factories resolved",
 			resolved, randomNames.length);
 		return splitters;
@@ -1201,7 +1201,7 @@ public final class SurfaceValidator {
 		// Read the noiseConfig field off the live MaterialRuleContext.
 		Object noiseConfig = readField(ruleContext, "noiseConfig");
 		if (noiseConfig == null) {
-			ExampleMod.LOGGER.warn(
+			Ferrite.LOGGER.warn(
 				"[surface-validate] noiseConfig field not found on {} — all noise channels will read 0.0",
 				ruleContext.getClass().getName());
 			return samplers;
@@ -1217,7 +1217,7 @@ public final class SurfaceValidator {
 			registryKeysClass = Class.forName("net.minecraft.core.registries.Registries");
 			noiseParamsRegistryKey = registryKeysClass.getField("NOISE_PARAMETERS").get(null);
 		} catch (ReflectiveOperationException e) {
-			ExampleMod.LOGGER.warn(
+			Ferrite.LOGGER.warn(
 				"[surface-validate] could not resolve registry-key plumbing ({}) — all noise channels will read 0.0",
 				e.getClass().getSimpleName());
 			return samplers;
@@ -1234,7 +1234,7 @@ public final class SurfaceValidator {
 			// RandomState.getOrCreateSampler(ResourceKey) → DoublePerlinNoiseSampler
 			getOrCreateSampler = noiseConfig.getClass().getMethod("getOrCreateSampler", registryKeyClass);
 		} catch (ReflectiveOperationException e) {
-			ExampleMod.LOGGER.warn(
+			Ferrite.LOGGER.warn(
 				"[surface-validate] could not resolve noise sampler API ({}) — all channels read 0.0",
 				e.getClass().getSimpleName());
 			return samplers;
@@ -1251,14 +1251,14 @@ public final class SurfaceValidator {
 					samplers[i] = sampler;
 					resolved++;
 				} else {
-					ExampleMod.LOGGER.warn("[surface-validate] noise channel '{}' resolved to null sampler", name);
+					Ferrite.LOGGER.warn("[surface-validate] noise channel '{}' resolved to null sampler", name);
 				}
 			} catch (ReflectiveOperationException | RuntimeException e) {
-				ExampleMod.LOGGER.warn("[surface-validate] noise channel '{}' failed: {}",
+				Ferrite.LOGGER.warn("[surface-validate] noise channel '{}' failed: {}",
 					name, e.getCause() == null ? e.getMessage() : e.getCause().getMessage());
 			}
 		}
-		ExampleMod.LOGGER.info(
+		Ferrite.LOGGER.info(
 			"[surface-validate] noise sampler cache built: {}/{} channels resolved",
 			resolved, channelNames.length);
 		return samplers;
@@ -1506,7 +1506,7 @@ public final class SurfaceValidator {
 			}
 		}
 
-		ExampleMod.LOGGER.info(
+		Ferrite.LOGGER.info(
 			"[surface-diag] runDepth={} found={}  secondaryDepth={} found={}  "
 			+ "estimateSurfaceHeight={} found={}  "
 			+ "biome={} blockY={} stoneAbove={} stoneBelow={} fluidHeight={} "

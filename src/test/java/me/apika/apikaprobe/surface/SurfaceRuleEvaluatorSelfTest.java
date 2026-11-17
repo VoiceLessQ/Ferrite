@@ -1,5 +1,10 @@
 package me.apika.apikaprobe.surface;
 
+import net.minecraft.SharedConstants;
+import net.minecraft.server.Bootstrap;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
 import java.util.List;
 
 /**
@@ -9,38 +14,13 @@ import java.util.List;
  * null). Validates that the eval loop dispatches each opcode shape
  * correctly — NOT a vanilla-parity check (that's the validator's job).
  */
-public final class SurfaceRuleEvaluatorSelfTest {
+final class SurfaceRuleEvaluatorSelfTest {
 
-	public static void main(String[] args) {
-		int failed = 0;
-		failed += run("evalSingleBlock",        SurfaceRuleEvaluatorSelfTest::evalSingleBlock);
-		failed += run("evalConditionalHoleHit", SurfaceRuleEvaluatorSelfTest::evalConditionalHoleHit);
-		failed += run("evalConditionalHoleMiss",SurfaceRuleEvaluatorSelfTest::evalConditionalHoleMiss);
-		failed += run("evalSequenceFirstHit",   SurfaceRuleEvaluatorSelfTest::evalSequenceFirstHit);
-		failed += run("evalSequenceFallthrough",SurfaceRuleEvaluatorSelfTest::evalSequenceFallthrough);
-		failed += run("evalNotInversion",       SurfaceRuleEvaluatorSelfTest::evalNotInversion);
-		failed += run("evalBiomeMatch",         SurfaceRuleEvaluatorSelfTest::evalBiomeMatch);
-		failed += run("evalNoiseInRange",       SurfaceRuleEvaluatorSelfTest::evalNoiseInRange);
-		failed += run("evalFallbackTreeReturnsNull", SurfaceRuleEvaluatorSelfTest::evalFallbackTreeReturnsNull);
-
-		if (failed == 0) {
-			System.out.println("[surface-eval-self-test] ALL PASS");
-			System.exit(0);
-		} else {
-			System.out.println("[surface-eval-self-test] " + failed + " FAILED");
-			System.exit(1);
-		}
-	}
-
-	private static int run(String name, Runnable test) {
-		try {
-			test.run();
-			System.out.println("  pass  " + name);
-			return 0;
-		} catch (Throwable t) {
-			System.out.println("  FAIL  " + name + " — " + t.getMessage());
-			return 1;
-		}
+	// The block table sorts by registry name, which needs vanilla registries.
+	@BeforeAll
+	static void bootstrap() {
+		SharedConstants.tryDetectVersion();
+		Bootstrap.bootStrap();
 	}
 
 	private static void assertSame(String what, Object expected, Object actual) {
@@ -62,14 +42,16 @@ public final class SurfaceRuleEvaluatorSelfTest {
 
 	// --- tests -------------------------------------------------------------
 
-	private static void evalSingleBlock() {
+	@Test
+	void evalSingleBlock() {
 		FakeState snow = new FakeState("snow");
 		CompiledRuleTree t = SurfaceRuleCompiler.compile(new BlockMaterialRule(snow));
 		Object r = SurfaceRuleEvaluator.evaluate(t, ctx(0));
 		assertSame("single block returns its state", snow, r);
 	}
 
-	private static void evalConditionalHoleHit() {
+	@Test
+	void evalConditionalHoleHit() {
 		// Condition(Hole, Block(snow)) — when runDepth=0, Hole is true,
 		// so the Block in the then-branch fires and returns snow.
 		FakeState snow = new FakeState("snow");
@@ -79,7 +61,8 @@ public final class SurfaceRuleEvaluatorSelfTest {
 		assertSame("hole hit → snow", snow, r);
 	}
 
-	private static void evalConditionalHoleMiss() {
+	@Test
+	void evalConditionalHoleMiss() {
 		// Same shape; runDepth=10 → Hole false → IF_ELSE skips the
 		// then-branch → no Block fires → returns null.
 		FakeState snow = new FakeState("snow");
@@ -89,7 +72,8 @@ public final class SurfaceRuleEvaluatorSelfTest {
 		assertSame("hole miss → null", null, r);
 	}
 
-	private static void evalSequenceFirstHit() {
+	@Test
+	void evalSequenceFirstHit() {
 		// Sequence(Block(a), Block(b)) — first child sets value, sequence
 		// short-circuits via SEQUENCE_NEXT jumping past the rest.
 		FakeState a = new FakeState("a");
@@ -100,7 +84,8 @@ public final class SurfaceRuleEvaluatorSelfTest {
 		assertSame("first sequence child wins", a, r);
 	}
 
-	private static void evalSequenceFallthrough() {
+	@Test
+	void evalSequenceFallthrough() {
 		// Sequence(Cond(Hole, Block(a)), Block(b)) — when runDepth=10,
 		// first child fails to set value (Hole false), sequence falls
 		// through to second child which unconditionally returns b.
@@ -114,7 +99,8 @@ public final class SurfaceRuleEvaluatorSelfTest {
 		assertSame("fallthrough to second child", b, r);
 	}
 
-	private static void evalNotInversion() {
+	@Test
+	void evalNotInversion() {
 		// Cond(Not(Hole), Block(a)) — runDepth=10: Hole false, NOT inverts
 		// to true, then-branch fires.
 		FakeState a = new FakeState("a");
@@ -126,7 +112,8 @@ public final class SurfaceRuleEvaluatorSelfTest {
 		assertSame("NOT(Hole) when runDepth high → fires", a, r);
 	}
 
-	private static void evalBiomeMatch() {
+	@Test
+	void evalBiomeMatch() {
 		FakeState a = new FakeState("a");
 		CompiledRuleTree t = SurfaceRuleCompiler.compile(
 			new ConditionMaterialRule(
@@ -138,7 +125,8 @@ public final class SurfaceRuleEvaluatorSelfTest {
 		assertSame("biome not in set → null", null, miss);
 	}
 
-	private static void evalNoiseInRange() {
+	@Test
+	void evalNoiseInRange() {
 		FakeState a = new FakeState("a");
 		double[] noise = new double[]{0.5}; // only channel 0
 		CompiledRuleTree t = SurfaceRuleCompiler.compile(
@@ -151,7 +139,8 @@ public final class SurfaceRuleEvaluatorSelfTest {
 			SurfaceRuleEvaluator.evaluate(t, ctxFor("any", new double[]{2.0})));
 	}
 
-	private static void evalFallbackTreeReturnsNull() {
+	@Test
+	void evalFallbackTreeReturnsNull() {
 		// VerticalGradient compiles to OP_FALLBACK + hasFallback=true.
 		// Evaluator must return null without trying to walk further.
 		CompiledRuleTree t = SurfaceRuleCompiler.compile(new VerticalGradientMaterialCondition());

@@ -100,10 +100,12 @@ public final class PerWorldBlockStateTable {
 
 	private static String tryRegistryName(Object block) {
 		try {
+			// A defaulted registry answers air for anything that is not a Block.
+			if (!Class.forName("net.minecraft.world.level.block.Block").isInstance(block)) return null;
 			Class<?> registriesCls = Class.forName("net.minecraft.core.registries.BuiltInRegistries");
 			Object blockReg = registriesCls.getField("BLOCK").get(null);
 			for (java.lang.reflect.Method m : blockReg.getClass().getMethods()) {
-				if (!m.getName().equals("getId") || m.getParameterCount() != 1) continue;
+				if (!m.getName().equals("getKey") || m.getParameterCount() != 1) continue;
 				Object id = m.invoke(blockReg, block);
 				return id == null ? null : id.toString();
 			}

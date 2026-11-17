@@ -1,5 +1,10 @@
 package me.apika.apikaprobe.surface;
 
+import net.minecraft.SharedConstants;
+import net.minecraft.server.Bootstrap;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
 import java.util.List;
 
 /**
@@ -17,58 +22,15 @@ import java.util.List;
  *   <li>Bit-for-bit evaluation parity with vanilla (next session)</li>
  * </ul>
  *
- * Run from IDE or via {@code java -cp build/classes/java/main
- * me.apika.apikaprobe.surface.SurfaceRuleCompilerSelfTest}.
+ * Runs with {@code ./gradlew test}.
  */
-public final class SurfaceRuleCompilerSelfTest {
+final class SurfaceRuleCompilerSelfTest {
 
-	public static void main(String[] args) {
-		int failed = 0;
-		failed += run("singleBlockRule",         SurfaceRuleCompilerSelfTest::singleBlockRule);
-		failed += run("singleConditionTree",     SurfaceRuleCompilerSelfTest::singleConditionTree);
-		failed += run("everyKnownConditionType", SurfaceRuleCompilerSelfTest::everyKnownConditionType);
-		failed += run("unknownNodeFallback",     SurfaceRuleCompilerSelfTest::unknownNodeFallback);
-		failed += run("nestedSequenceTree",      SurfaceRuleCompilerSelfTest::nestedSequenceTree);
-		failed += run("opHoleZeroOperands",      SurfaceRuleCompilerSelfTest::opHoleZeroOperands);
-		failed += run("opSteepZeroOperands",     SurfaceRuleCompilerSelfTest::opSteepZeroOperands);
-		failed += run("opSurfaceZeroOperands",   SurfaceRuleCompilerSelfTest::opSurfaceZeroOperands);
-		failed += run("opTemperatureZeroOperands", SurfaceRuleCompilerSelfTest::opTemperatureZeroOperands);
-		failed += run("opAboveYWithOperands",    SurfaceRuleCompilerSelfTest::opAboveYWithOperands);
-		failed += run("opAboveYDefaultOperands", SurfaceRuleCompilerSelfTest::opAboveYDefaultOperands);
-		failed += run("opBlockTableDedup",       SurfaceRuleCompilerSelfTest::opBlockTableDedup);
-		failed += run("opBlockTableSorted",      SurfaceRuleCompilerSelfTest::opBlockTableSorted);
-		failed += run("opBlockIdsDeterministic", SurfaceRuleCompilerSelfTest::opBlockIdsDeterministic);
-		failed += run("opBiomePoolDedup",        SurfaceRuleCompilerSelfTest::opBiomePoolDedup);
-		failed += run("opBiomePoolContentEq",    SurfaceRuleCompilerSelfTest::opBiomePoolContentEq);
-		failed += run("opBiomePoolSorted",       SurfaceRuleCompilerSelfTest::opBiomePoolSorted);
-		failed += run("opNoiseThreshLayout",     SurfaceRuleCompilerSelfTest::opNoiseThreshLayout);
-		failed += run("opNoisePoolDedup",        SurfaceRuleCompilerSelfTest::opNoisePoolDedup);
-		failed += run("opNoisePoolSorted",       SurfaceRuleCompilerSelfTest::opNoisePoolSorted);
-		failed += run("opStoneDepthLayout",      SurfaceRuleCompilerSelfTest::opStoneDepthLayout);
-		failed += run("opWaterLayout",           SurfaceRuleCompilerSelfTest::opWaterLayout);
-		failed += run("opVertGradientFallback",  SurfaceRuleCompilerSelfTest::opVertGradientFallback);
-		failed += run("opNotChild",              SurfaceRuleCompilerSelfTest::opNotChild);
-		failed += run("opIfElseJumpTargets",     SurfaceRuleCompilerSelfTest::opIfElseJumpTargets);
-		failed += run("opSequenceEndOffsets",    SurfaceRuleCompilerSelfTest::opSequenceEndOffsets);
-
-		if (failed == 0) {
-			System.out.println("[surface-rule-self-test] ALL PASS");
-			System.exit(0);
-		} else {
-			System.out.println("[surface-rule-self-test] " + failed + " FAILED");
-			System.exit(1);
-		}
-	}
-
-	private static int run(String name, Runnable test) {
-		try {
-			test.run();
-			System.out.println("  pass  " + name);
-			return 0;
-		} catch (Throwable t) {
-			System.out.println("  FAIL  " + name + " — " + t.getMessage());
-			return 1;
-		}
+	// The block table sorts by registry name, which needs vanilla registries.
+	@BeforeAll
+	static void bootstrap() {
+		SharedConstants.tryDetectVersion();
+		Bootstrap.bootStrap();
 	}
 
 	// --- assertions --------------------------------------------------------
@@ -97,7 +59,8 @@ public final class SurfaceRuleCompilerSelfTest {
 
 	// --- tests -------------------------------------------------------------
 
-	private static void singleBlockRule() {
+	@Test
+	void singleBlockRule() {
 		CompiledRuleTree t = SurfaceRuleCompiler.compile(new BlockMaterialRule());
 		assertFalse("hasFallback", t.hasFallback());
 		// opcodeCount = OP_BLOCK + trailing OP_RETURN_DONE = 2
@@ -109,7 +72,8 @@ public final class SurfaceRuleCompilerSelfTest {
 		assertEq("table size (1 unique state)", 1, t.blockstateTable().length);
 	}
 
-	private static void singleConditionTree() {
+	@Test
+	void singleConditionTree() {
 		Object inner = new BlockMaterialRule();
 		Object cond  = new BiomeMaterialCondition();
 		Object outer = new ConditionMaterialRule(cond, inner);
@@ -119,7 +83,8 @@ public final class SurfaceRuleCompilerSelfTest {
 		assertEq("opcodeCount", 4, t.opcodeCount());
 	}
 
-	private static void everyKnownConditionType() {
+	@Test
+	void everyKnownConditionType() {
 		// VerticalGradient is intentionally OP_FALLBACK (random seed
 		// extraction not implemented) — exclude from the no-fallback
 		// roundup. It still appears in the dispatch table.
@@ -146,7 +111,8 @@ public final class SurfaceRuleCompilerSelfTest {
 		assertInRange("bytecode.length sane", t.bytecode().length, 1, 4096);
 	}
 
-	private static void unknownNodeFallback() {
+	@Test
+	void unknownNodeFallback() {
 		Object root = new TotallyMadeUpRule();
 		CompiledRuleTree t = SurfaceRuleCompiler.compile(root);
 		assertTrue("hasFallback (unknown node)", t.hasFallback());
@@ -155,7 +121,8 @@ public final class SurfaceRuleCompilerSelfTest {
 		assertTrue("OP_FALLBACK emitted", found);
 	}
 
-	private static void nestedSequenceTree() {
+	@Test
+	void nestedSequenceTree() {
 		Object inner = new SequenceMaterialRule(List.of(
 			new ConditionMaterialRule(new BiomeMaterialCondition(), new BlockMaterialRule()),
 			new ConditionMaterialRule(new HoleMaterialCondition(),  new BlockMaterialRule())
@@ -206,25 +173,29 @@ public final class SurfaceRuleCompilerSelfTest {
 		return out;
 	}
 
-	private static void opHoleZeroOperands() {
+	@Test
+	void opHoleZeroOperands() {
 		CompiledRuleTree t = SurfaceRuleCompiler.compile(new HoleMaterialCondition());
 		assertFalse("hasFallback", t.hasFallback());
 		assertBytecode("hole bytes", t.bytecode(), withTerminator(RuleBytecode.OP_HOLE));
 	}
 
-	private static void opSteepZeroOperands() {
+	@Test
+	void opSteepZeroOperands() {
 		CompiledRuleTree t = SurfaceRuleCompiler.compile(new SteepMaterialCondition());
 		assertFalse("hasFallback", t.hasFallback());
 		assertBytecode("steep bytes", t.bytecode(), withTerminator(RuleBytecode.OP_STEEP));
 	}
 
-	private static void opSurfaceZeroOperands() {
+	@Test
+	void opSurfaceZeroOperands() {
 		CompiledRuleTree t = SurfaceRuleCompiler.compile(new SurfaceMaterialCondition());
 		assertFalse("hasFallback", t.hasFallback());
 		assertBytecode("surface bytes", t.bytecode(), withTerminator(RuleBytecode.OP_SURFACE));
 	}
 
-	private static void opTemperatureZeroOperands() {
+	@Test
+	void opTemperatureZeroOperands() {
 		// Vanilla TemperatureMaterialCondition is a parameterless singleton —
 		// no expect_cold immediate exists to extract. Spec divergence noted.
 		CompiledRuleTree t = SurfaceRuleCompiler.compile(new TemperatureMaterialCondition());
@@ -232,7 +203,8 @@ public final class SurfaceRuleCompilerSelfTest {
 		assertBytecode("temperature bytes", t.bytecode(), withTerminator(RuleBytecode.OP_TEMPERATURE));
 	}
 
-	private static void opAboveYWithOperands() {
+	@Test
+	void opAboveYWithOperands() {
 		Object node = new AboveYMaterialCondition(7, true);
 		CompiledRuleTree t = SurfaceRuleCompiler.compile(node);
 		assertFalse("hasFallback", t.hasFallback());
@@ -252,7 +224,8 @@ public final class SurfaceRuleCompilerSelfTest {
 			| ((bytecode[offset + 3] & 0xFF) << 24);
 	}
 
-	private static void opBlockTableDedup() {
+	@Test
+	void opBlockTableDedup() {
 		FakeBlockState shared = new FakeBlockState("minecraft:stone");
 		Object root = new SequenceMaterialRule(java.util.List.of(
 			new BlockMaterialRule(shared),
@@ -264,7 +237,8 @@ public final class SurfaceRuleCompilerSelfTest {
 		assertEq("table dedupes shared state", 1, t.blockstateTable().length);
 	}
 
-	private static void opBlockTableSorted() {
+	@Test
+	void opBlockTableSorted() {
 		FakeBlockState a = new FakeBlockState("z_last");
 		FakeBlockState b = new FakeBlockState("a_first");
 		FakeBlockState c = new FakeBlockState("m_middle");
@@ -291,7 +265,22 @@ public final class SurfaceRuleCompilerSelfTest {
 		assertEq("c → final id 1", 1, readBlockIdAt(t.bytecode(), 21));
 	}
 
-	private static void opBlockIdsDeterministic() {
+	@Test
+	void opBlockTableSortsVanillaStatesByRegistryName() {
+		Object stone = net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
+		Object dirt = net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState();
+		PerWorldBlockStateTable.Builder builder = PerWorldBlockStateTable.builder();
+		builder.intern(stone);
+		builder.intern(dirt);
+		Object[] table = builder.freeze().idToState();
+		assertEq("table size", 2, table.length);
+		if (table[0] != dirt || table[1] != stone) {
+			throw new AssertionError("expected dirt before stone, got " + java.util.Arrays.toString(table));
+		}
+	}
+
+	@Test
+	void opBlockIdsDeterministic() {
 		// Same logical tree compiled twice must produce identical
 		// bytecode + identical IDs, even if a.toString() / b.toString()
 		// would have produced different insertion orders.
@@ -322,7 +311,8 @@ public final class SurfaceRuleCompilerSelfTest {
 		return (bytecode[offset] & 0xFF) | ((bytecode[offset + 1] & 0xFF) << 8);
 	}
 
-	private static void opBiomePoolDedup() {
+	@Test
+	void opBiomePoolDedup() {
 		// Three biome conditions referencing the same biome list
 		// (different List instances, same content) should collapse to
 		// one pool entry.
@@ -342,7 +332,8 @@ public final class SurfaceRuleCompilerSelfTest {
 		assertEq("biome pool dedupes identical sets", 1, t.biomeSetTable().length);
 	}
 
-	private static void opBiomePoolContentEq() {
+	@Test
+	void opBiomePoolContentEq() {
 		// Same content, different element order — must still collapse.
 		Object root = new SequenceMaterialRule(java.util.List.of(
 			new ConditionMaterialRule(
@@ -358,7 +349,8 @@ public final class SurfaceRuleCompilerSelfTest {
 				1, t.biomeSetTable().length);
 	}
 
-	private static void opBiomePoolSorted() {
+	@Test
+	void opBiomePoolSorted() {
 		// Three distinct biome sets — pool must be sorted by canonical key.
 		Object root = new SequenceMaterialRule(java.util.List.of(
 			new ConditionMaterialRule(
@@ -395,7 +387,8 @@ public final class SurfaceRuleCompilerSelfTest {
 		return Double.longBitsToDouble(bits);
 	}
 
-	private static void opNoiseThreshLayout() {
+	@Test
+	void opNoiseThreshLayout() {
 		// Layout: OP(1) + u16 channel id(2) + f64 min(8) + f64 max(8) = 19 bytes
 		Object node = new NoiseThresholdMaterialCondition("test:channel_a", -0.5, 0.75);
 		CompiledRuleTree t = SurfaceRuleCompiler.compile(node);
@@ -415,7 +408,8 @@ public final class SurfaceRuleCompilerSelfTest {
 		assertEq("trailing terminator", RuleBytecode.OP_RETURN_DONE, t.bytecode()[19]);
 	}
 
-	private static void opNoisePoolDedup() {
+	@Test
+	void opNoisePoolDedup() {
 		Object root = new SequenceMaterialRule(java.util.List.of(
 			new NoiseThresholdMaterialCondition("shared", 0.0, 1.0),
 			new NoiseThresholdMaterialCondition("shared", 0.5, 1.5),
@@ -426,7 +420,8 @@ public final class SurfaceRuleCompilerSelfTest {
 		assertEq("noise pool dedupes shared channel name", 1, t.noiseChannelTable().length);
 	}
 
-	private static void opNoisePoolSorted() {
+	@Test
+	void opNoisePoolSorted() {
 		Object root = new SequenceMaterialRule(java.util.List.of(
 			new NoiseThresholdMaterialCondition("z_chan", 0, 1),
 			new NoiseThresholdMaterialCondition("a_chan", 0, 1),
@@ -446,7 +441,8 @@ public final class SurfaceRuleCompilerSelfTest {
 		assertEq("m → final 1", 1, readU16At(t.bytecode(), 49));
 	}
 
-	private static void opStoneDepthLayout() {
+	@Test
+	void opStoneDepthLayout() {
 		// Layout: OP(1) + i32 offset(4) + u8 addSurfaceDepth(1) + i32 secondaryDepthRange(4) + u8 surfaceType(1) = 11 bytes
 		Object node = new StoneDepthMaterialCondition(3, true, 7, FakeSurfaceType.CEILING);
 		CompiledRuleTree t = SurfaceRuleCompiler.compile(node);
@@ -461,7 +457,8 @@ public final class SurfaceRuleCompilerSelfTest {
 		assertEq("trailing terminator", RuleBytecode.OP_RETURN_DONE, t.bytecode()[11]);
 	}
 
-	private static void opWaterLayout() {
+	@Test
+	void opWaterLayout() {
 		// Layout: OP(1) + i32 offset(4) + i32 mult(4) + u8 addStoneDepthBelow(1) = 10 bytes
 		Object node = new WaterMaterialCondition(2, 5, true);
 		CompiledRuleTree t = SurfaceRuleCompiler.compile(node);
@@ -475,7 +472,8 @@ public final class SurfaceRuleCompilerSelfTest {
 		assertEq("trailing terminator", RuleBytecode.OP_RETURN_DONE, t.bytecode()[10]);
 	}
 
-	private static void opVertGradientFallback() {
+	@Test
+	void opVertGradientFallback() {
 		// VertGradient now emits real opcodes with per-block PRNG support
 		// (random_name index for the validator's PositionalRandomFactory cache).
 		// Synthetic node has no anchor fields → resolveYOffset returns 0,
@@ -489,7 +487,8 @@ public final class SurfaceRuleCompilerSelfTest {
 		assertEq("randomNameTable length", 1, t.randomNameTable().length);
 	}
 
-	private static void opIfElseJumpTargets() {
+	@Test
+	void opIfElseJumpTargets() {
 		// Single ConditionMaterialRule(BiomeMaterialCondition, BlockMaterialRule)
 		// Layout: BIOME(1) + u16(2) + IF_ELSE(1) + then_off(4) + else_off(4) +
 		//         BLOCK(1) + u32(4) + RETURN_DONE(1) = 18 bytes
@@ -508,7 +507,8 @@ public final class SurfaceRuleCompilerSelfTest {
 		assertEq("[17] terminator", RuleBytecode.OP_RETURN_DONE, t.bytecode()[17]);
 	}
 
-	private static void opSequenceEndOffsets() {
+	@Test
+	void opSequenceEndOffsets() {
 		// Sequence of three OP_HOLE conditions.
 		// Layout per child group: HOLE(1) + SEQUENCE_NEXT(1) + end_off(4) = 6 bytes
 		// 3 groups + RETURN_DONE = 19 bytes total.
@@ -531,7 +531,8 @@ public final class SurfaceRuleCompilerSelfTest {
 		assertEq("[18] terminator", RuleBytecode.OP_RETURN_DONE, t.bytecode()[18]);
 	}
 
-	private static void opNotChild() {
+	@Test
+	void opNotChild() {
 		// OP_NOT followed by child opcode — the child's full bytecode
 		// stream lives in-line. Hole has zero operands so total = 2 bytes.
 		Object node = new NotMaterialCondition(new HoleMaterialCondition());
@@ -543,7 +544,8 @@ public final class SurfaceRuleCompilerSelfTest {
 		assertEq("[2] terminator", RuleBytecode.OP_RETURN_DONE, t.bytecode()[2]);
 	}
 
-	private static void opAboveYDefaultOperands() {
+	@Test
+	void opAboveYDefaultOperands() {
 		Object node = new AboveYMaterialCondition(); // 0, false
 		CompiledRuleTree t = SurfaceRuleCompiler.compile(node);
 		assertFalse("hasFallback", t.hasFallback());

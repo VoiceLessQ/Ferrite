@@ -14,7 +14,7 @@ import net.minecraft.world.level.levelgen.DensityFunction;
 
 import me.apika.apikaprobe.worldgen.BulkChunkDensityFill;
 import me.apika.apikaprobe.worldgen.DensityFunctionWalker;
-import me.apika.apikaprobe.bridge.ExampleMod;
+import me.apika.apikaprobe.bridge.Ferrite;
 import me.apika.apikaprobe.worldgen.RustFinalDensityBufferWrapper;
 import me.apika.apikaprobe.worldgen.WorldgenStateBootstrap;
 
@@ -62,7 +62,7 @@ public abstract class BulkChunkDensityMixin {
 			CallbackInfoReturnable<DensityFunction> cir) {
 		BulkChunkDensityFill.mixinFires.incrementAndGet();
 		if (firstFireLogged.compareAndSet(false, true)) {
-			ExampleMod.LOGGER.info(
+			Ferrite.LOGGER.info(
 					"[bulk-chunk-density] mixin first fire: input class={}, ENABLED={}",
 					function.getClass().getName(), BulkChunkDensityFill.ENABLED);
 		}

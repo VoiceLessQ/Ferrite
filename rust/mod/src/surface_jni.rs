@@ -71,6 +71,7 @@ pub extern "system" fn Java_me_apika_apikaprobe_RustBridge_evaluateSurfaceRule<'
             &[]
         } else {
             match get_byte_slice(&env, &noise_buf, noise_byte_count as jint) {
+                // SAFETY: get_byte_slice checked noise_count * 8 bytes.
                 Some(bytes) => unsafe {
                     // x86_64/aarch64 are little-endian — direct cast is correct.
                     // If we ever target a big-endian platform, byte-swap here.
@@ -87,6 +88,7 @@ pub extern "system" fn Java_me_apika_apikaprobe_RustBridge_evaluateSurfaceRule<'
             &[]
         } else {
             match get_byte_slice(&env, &factory_seeds_buf, factory_byte_count as jint) {
+                // SAFETY: get_byte_slice checked factory_seed_count * 16 bytes.
                 Some(bytes) => unsafe {
                     slice::from_raw_parts(
                         bytes.as_ptr() as *const i64,
@@ -238,6 +240,7 @@ pub extern "system" fn Java_me_apika_apikaprobe_RustBridge_evaluateSurfaceRuleBa
             &[]
         } else {
             match get_byte_slice(&env, &factory_seeds_buf, factory_byte_count as jint) {
+                // SAFETY: get_byte_slice checked factory_seed_count * 16 bytes.
                 Some(bytes) => unsafe {
                     slice::from_raw_parts(
                         bytes.as_ptr() as *const i64,
@@ -301,6 +304,7 @@ fn fill_results_null<'env>(env: &JNIEnv<'env>, buf: &JByteBuffer<'env>, count: u
 
 fn get_i32_slice<'a, 'env>(env: &JNIEnv<'env>, buf: &'a JByteBuffer<'env>, count: usize) -> Option<&'a [jint]> {
     let bytes = get_byte_slice(env, buf, (count * 4) as jint)?;
+    // SAFETY: get_byte_slice checked count * 4 bytes.
     Some(unsafe { slice::from_raw_parts(bytes.as_ptr() as *const jint, count) })
 }
 
@@ -318,11 +322,13 @@ unsafe fn get_i32_slice_mut<'a, 'env>(env: &JNIEnv<'env>, buf: &'a JByteBuffer<'
     if cap < len {
         return None;
     }
+    // SAFETY: cap covers len, checked above; aliasing is the caller's contract.
     Some(unsafe { slice::from_raw_parts_mut(ptr as *mut jint, count) })
 }
 
 fn get_f64_slice<'a, 'env>(env: &JNIEnv<'env>, buf: &'a JByteBuffer<'env>, count: usize) -> Option<&'a [f64]> {
     let bytes = get_byte_slice(env, buf, (count * 8) as jint)?;
+    // SAFETY: get_byte_slice checked count * 8 bytes.
     Some(unsafe { slice::from_raw_parts(bytes.as_ptr() as *const f64, count) })
 }
 
@@ -340,5 +346,6 @@ fn get_byte_slice<'a, 'env>(
     if cap < len {
         return None;
     }
+    // SAFETY: cap covers len, checked above.
     Some(unsafe { slice::from_raw_parts(ptr, len) })
 }

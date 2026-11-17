@@ -19,7 +19,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.LongAdder;
 
-import me.apika.apikaprobe.bridge.ExampleMod;
+import me.apika.apikaprobe.bridge.Ferrite;
 
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
@@ -100,7 +100,7 @@ public final class RuleCompiler {
 		} catch (Throwable t) {
 			fallbacks.increment();
 			enabled = false;
-			ExampleMod.LOGGER.error("[ferrite/rules] compile failed, rule compiler off", t);
+			Ferrite.LOGGER.error("[ferrite/rules] compile failed, rule compiler off", t);
 			return root.compile(context);
 		}
 		chunks.increment();
@@ -355,7 +355,7 @@ public final class RuleCompiler {
 			if (got != want) {
 				mismatches.increment();
 				if (logged.incrementAndGet() <= 8) {
-					ExampleMod.LOGGER.warn("[ferrite/rules] MISMATCH at {} {} {}: compiled={} vanilla={}",
+					Ferrite.LOGGER.warn("[ferrite/rules] MISMATCH at {} {} {}: compiled={} vanilla={}",
 							blockX, blockY, blockZ, got, want);
 				}
 			}

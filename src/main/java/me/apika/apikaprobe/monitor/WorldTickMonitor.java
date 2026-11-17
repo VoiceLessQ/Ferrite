@@ -76,7 +76,7 @@ public final class WorldTickMonitor {
 	 * active 5-second window. Does not modify state — caller takes its
 	 * own snapshot and computes deltas. Called by ServerTickPhaseMonitor
 	 * from its END_SERVER_TICK handler before WorldTickMonitor's own
-	 * handler resets these totals. Registration order in ExampleMod
+	 * handler resets these totals. Registration order in Ferrite
 	 * enforces "ServerTickPhaseMonitor first".
 	 */
 	public static long getEntityPlusBlockEntityNs() {
