@@ -18,7 +18,7 @@ import net.minecraft.server.level.ServerLevel;
  * Batched mob-vs-mob cramming dispatcher.
  *
  * The ServerLevel pre-entity hook runs the batch once per world tick on the
- * server thread, before Async dispatches entity workers:
+ * server thread, before any parallel entity workers start:
  *   1. Collect every Mob in the world.
  *   2. Fill CrammingHandoff.REQUEST_BUF with positions, AABBs, flags,
  *      and root vehicle ids.

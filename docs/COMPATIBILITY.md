@@ -166,7 +166,6 @@ structural rather than statistical:
 - `PhysicsDispatcher.currentWorld`
 - `PhysicsDispatcher.BUCKETS` (HashMap)
 - `PhysicsHandoff.STATE_TO_PALETTE`, `PALETTE_AABBS` (HashMap, ArrayList)
-- `CrammingDispatcher.MOB_SCRATCH` (ArrayList)
 
 The bucket cluster is the most fragile: `key != currentlyLoadedBucketKey`
 triggers a Rust-side snapshot rebuild via JNI, then `currentlyLoadedTickId`
@@ -176,24 +175,24 @@ snapshot every call and the `key`/`tickId` write ordering would feed
 inconsistent state to the JNI side. This class would actually
 misbehave under parallelism, not just lose counts.
 
-**Vanilla runs entity ticks on the server main thread, and no
-mainstream concurrent-chunkgen mod we are aware of parallelizes
-entity ticking.** Every sub-class A and sub-class B field is written
-from per-entity-tick mixins or per-world-tick mixins, all dispatched
-serially from `ServerLevel.tick`. Today this holds.
+**Vanilla runs entity ticks on the server main thread, but some mods
+run them on worker threads (#22).** Under those mods, sub-class A can
+only cost a few counts in the logs. Sub-class B is the physics
+dispatcher, which is off by default (`PhysicsDispatcher.ENABLED`), so
+none of its fields are touched unless someone turns it on.
 
 Note that the Rust side of these subsystems is already protected by
 `thread_local!` (cramming, redstone). The latent risk here is
-exclusively Java-side. If a mod ever parallelizes entity ticking,
-the Rust buffers would just spin up per-thread copies; the Java
-buffers would race.
+exclusively Java-side. When a mod parallelizes entity ticking,
+the Rust buffers just spin up per-thread copies; the Java
+buffers race.
 
-Mitigation when that day comes:
+Mitigation, if physics is ever enabled:
 
 - Sub-class A: replace plain `long`/`int` counters with `LongAdder`
   or move to `ThreadLocal<long[]>` and aggregate on tick end. Cost:
   small; benefit: undercount goes away.
-- Sub-class B: replace `MOB_SCRATCH`-style scratch lists with
+- Sub-class B: replace shared scratch lists like `PALETTE_AABBS` with
   `ThreadLocal<>` (mirrors the Rust side). For the
   `PhysicsDispatcher` bucket cluster, the structural answer is to
   redesign so the bucket key is per-snapshot rather than a static —
