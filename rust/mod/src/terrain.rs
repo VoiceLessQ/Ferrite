@@ -40,79 +40,81 @@ pub extern "system" fn Java_me_apika_apikaprobe_RustBridge_computeChunkTerrain<'
     _chunk_x: jint,
     _chunk_z: jint,
 ) {
-    // Buffer resolution must never panic across the JNI boundary; any
-    // failure here silently returns so Java writes nothing this call.
-    let Some(corner_ptr) = env.get_direct_buffer_address(&corner_densities).ok() else {
-        return;
-    };
-    let Some(corner_len_bytes) = env.get_direct_buffer_capacity(&corner_densities).ok() else {
-        return;
-    };
+    crate::ffi_guard::run(unsafe { env.unsafe_clone() }, "computeChunkTerrain", (), move || {
+        // Buffer resolution must never panic across the JNI boundary; any
+        // failure here silently returns so Java writes nothing this call.
+        let Some(corner_ptr) = env.get_direct_buffer_address(&corner_densities).ok() else {
+            return;
+        };
+        let Some(corner_len_bytes) = env.get_direct_buffer_capacity(&corner_densities).ok() else {
+            return;
+        };
 
-    let Some(out_ptr) = env.get_direct_buffer_address(&out_block_ids).ok() else {
-        return;
-    };
-    let Some(out_len_bytes) = env.get_direct_buffer_capacity(&out_block_ids).ok() else {
-        return;
-    };
+        let Some(out_ptr) = env.get_direct_buffer_address(&out_block_ids).ok() else {
+            return;
+        };
+        let Some(out_len_bytes) = env.get_direct_buffer_capacity(&out_block_ids).ok() else {
+            return;
+        };
 
-    let cell_width = cell_width as usize;
-    let cell_height = cell_height as usize;
+        let cell_width = cell_width as usize;
+        let cell_height = cell_height as usize;
 
-    let cells_x = CHUNK_X / cell_width;
-    let cells_z = CHUNK_Z / cell_width;
-    let corners_x = cells_x + 1;
-    let corners_z = cells_z + 1;
+        let cells_x = CHUNK_X / cell_width;
+        let cells_z = CHUNK_Z / cell_width;
+        let corners_x = cells_x + 1;
+        let corners_z = cells_z + 1;
 
-    // Vertical span derived from buffer sizes isn't assumed; we use the
-    // block buffer length to infer chunk height so we don't need MAX_Y const.
-    let chunk_height = out_len_bytes / (CHUNK_X * CHUNK_Z * 2);
-    let cells_y = chunk_height / cell_height;
-    let corners_y = cells_y + 1;
-    let corner_count = corners_x * corners_y * corners_z;
+        // Vertical span derived from buffer sizes isn't assumed; we use the
+        // block buffer length to infer chunk height so we don't need MAX_Y const.
+        let chunk_height = out_len_bytes / (CHUNK_X * CHUNK_Z * 2);
+        let cells_y = chunk_height / cell_height;
+        let corners_y = cells_y + 1;
+        let corner_count = corners_x * corners_y * corners_z;
 
-    // Defensive: malformed inputs must not abort the JVM. Vanilla worldgen
-    // owns the fallback path; we just bail out and let it run.
-    if corner_len_bytes < corner_count * 4 {
-        eprintln!(
-            "Ferrite native: corner buffer too small ({} bytes, need {}); skipping",
-            corner_len_bytes,
-            corner_count * 4
-        );
-        return;
-    }
+        // Defensive: malformed inputs must not abort the JVM. Vanilla worldgen
+        // owns the fallback path; we just bail out and let it run.
+        if corner_len_bytes < corner_count * 4 {
+            eprintln!(
+                "Ferrite native: corner buffer too small ({} bytes, need {}); skipping",
+                corner_len_bytes,
+                corner_count * 4
+            );
+            return;
+        }
 
-    let corners: &[f32] =
-        unsafe { std::slice::from_raw_parts(corner_ptr as *const f32, corner_count) };
-    let out: &mut [u16] =
-        unsafe { std::slice::from_raw_parts_mut(out_ptr as *mut u16, CHUNK_X * CHUNK_Z * chunk_height) };
+        let corners: &[f32] =
+            unsafe { std::slice::from_raw_parts(corner_ptr as *const f32, corner_count) };
+        let out: &mut [u16] =
+            unsafe { std::slice::from_raw_parts_mut(out_ptr as *mut u16, CHUNK_X * CHUNK_Z * chunk_height) };
 
-    crate::engine::ensure_pool();
-    out.par_chunks_mut(chunk_height)
-        .enumerate()
-        .for_each(|(col_idx, column)| {
-            let lx = col_idx / CHUNK_Z;
-            let lz = col_idx % CHUNK_Z;
+        crate::engine::ensure_pool();
+        out.par_chunks_mut(chunk_height)
+            .enumerate()
+            .for_each(|(col_idx, column)| {
+                let lx = col_idx / CHUNK_Z;
+                let lz = col_idx % CHUNK_Z;
 
-            // Cell-index + fractional offset within the cell, for X and Z.
-            let cx = lx / cell_width;
-            let cz = lz / cell_width;
-            let fx = (lx % cell_width) as f32 / cell_width as f32;
-            let fz = (lz % cell_width) as f32 / cell_width as f32;
+                // Cell-index + fractional offset within the cell, for X and Z.
+                let cx = lx / cell_width;
+                let cz = lz / cell_width;
+                let fx = (lx % cell_width) as f32 / cell_width as f32;
+                let fz = (lz % cell_width) as f32 / cell_width as f32;
 
-            for y_idx in 0..chunk_height {
-                let world_y = min_y + y_idx as i32;
+                for y_idx in 0..chunk_height {
+                    let world_y = min_y + y_idx as i32;
 
-                let cy = y_idx / cell_height;
-                let fy = (y_idx % cell_height) as f32 / cell_height as f32;
+                    let cy = y_idx / cell_height;
+                    let fy = (y_idx % cell_height) as f32 / cell_height as f32;
 
-                let density = trilerp(
-                    corners, corners_x, corners_z, cx, cy, cz, fx, fy, fz,
-                );
+                    let density = trilerp(
+                        corners, corners_x, corners_z, cx, cy, cz, fx, fy, fz,
+                    );
 
-                column[y_idx] = classify(density, world_y, sea_level);
-            }
-        });
+                    column[y_idx] = classify(density, world_y, sea_level);
+                }
+            });
+    })
 }
 
 #[inline]

@@ -104,11 +104,18 @@ public final class CrammingDispatcher {
 
 		// 2–4. Build, dispatch, read.
 		CrammingHandoff.buildRequests(MOB_SCRATCH);
-		RustBridge.computeCramming(
-			CrammingHandoff.REQUEST_BUF,
-			CrammingHandoff.RESULT_BUF,
-			count
-		);
+		try {
+			RustBridge.computeCramming(
+				CrammingHandoff.REQUEST_BUF,
+				CrammingHandoff.RESULT_BUF,
+				count
+			);
+		} catch (RuntimeException e) {
+			// Native panicked before any push was applied, so vanilla can take this tick and the rest.
+			ENABLED = false;
+			LOGGER.error("[cramming] native call failed, vanilla cramming for the rest of the session", e);
+			return false;
+		}
 		CrammingHandoff.readResults(count, ACCUM_DX, ACCUM_DZ, NEIGHBOR_COUNT, CROWDED_COUNT);
 
 		// 5. Apply pushes + cramming damage. Damage gate mirrors vanilla

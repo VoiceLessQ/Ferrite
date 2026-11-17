@@ -47,11 +47,13 @@ pub extern "system" fn Java_me_apika_apikaprobe_RustBridge_ffmBenchSum<'local>(
     _class: JClass<'local>,
     arr: JPrimitiveArray<'local, jint>,
 ) -> jlong {
-    let elems = unsafe { env.get_array_elements_critical(&arr, ReleaseMode::NoCopyBack) }
-        .expect("ffmBenchSum: critical access");
-    let slice: &[i32] =
-        unsafe { std::slice::from_raw_parts(elems.as_ptr() as *const i32, elems.len()) };
-    sum_ints(slice)
+    crate::ffi_guard::run(unsafe { env.unsafe_clone() }, "ffmBenchSum", 0, move || {
+        let elems = unsafe { env.get_array_elements_critical(&arr, ReleaseMode::NoCopyBack) }
+            .expect("ffmBenchSum: critical access");
+        let slice: &[i32] =
+            unsafe { std::slice::from_raw_parts(elems.as_ptr() as *const i32, elems.len()) };
+        sum_ints(slice)
+    })
 }
 
 #[no_mangle]
@@ -61,9 +63,11 @@ pub extern "system" fn Java_me_apika_apikaprobe_RustBridge_ffmBenchFill<'local>(
     arr: JPrimitiveArray<'local, jdouble>,
     seed: f64,
 ) {
-    let len = env.get_array_length(&arr).expect("ffmBenchFill: len") as usize;
-    let mut buf = vec![0f64; len];
-    fill_doubles(&mut buf, seed);
-    env.set_double_array_region(&arr, 0, &buf)
-        .expect("ffmBenchFill: region write");
+    crate::ffi_guard::run(unsafe { env.unsafe_clone() }, "ffmBenchFill", (), move || {
+        let len = env.get_array_length(&arr).expect("ffmBenchFill: len") as usize;
+        let mut buf = vec![0f64; len];
+        fill_doubles(&mut buf, seed);
+        env.set_double_array_region(&arr, 0, &buf)
+            .expect("ffmBenchFill: region write");
+    })
 }

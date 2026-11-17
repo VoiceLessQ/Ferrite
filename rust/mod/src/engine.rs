@@ -50,32 +50,34 @@ pub extern "system" fn Java_me_apika_apikaprobe_RustBridge_initEngine<'local>(
     _env: JNIEnv<'local>,
     _class: JClass<'local>,
 ) -> jint {
-    let cfg = ENGINE.get_or_init(|| {
-        let cores = available_parallelism().map(|n| n.get()).unwrap_or(1);
-        let threads = pick_thread_count(cores);
+    crate::ffi_guard::run(unsafe { _env.unsafe_clone() }, "initEngine", 0, move || {
+        let cfg = ENGINE.get_or_init(|| {
+            let cores = available_parallelism().map(|n| n.get()).unwrap_or(1);
+            let threads = pick_thread_count(cores);
 
-        // Probe SIMD capability for the SIMD-noise port plan
-        // (see docs/PIANO_STATUS.md → SIMD batch noise). Decides whether
-        // we target f64x4 (AVX2, ~4× win) or f64x8 (AVX-512, ~8× win).
-        #[cfg(target_arch = "x86_64")]
-        {
-            let avx512f = std::arch::is_x86_feature_detected!("avx512f");
-            let avx2 = std::arch::is_x86_feature_detected!("avx2");
-            let sse42 = std::arch::is_x86_feature_detected!("sse4.2");
-            eprintln!(
-                "[ferrite] SIMD: avx512f={} avx2={} sse4.2={}",
-                avx512f, avx2, sse42
-            );
-        }
-        #[cfg(not(target_arch = "x86_64"))]
-        {
-            eprintln!("[ferrite] SIMD: non-x86_64 host (target_arch={})", std::env::consts::ARCH);
-        }
+            // Probe SIMD capability for the SIMD-noise port plan
+            // (see docs/PIANO_STATUS.md → SIMD batch noise). Decides whether
+            // we target f64x4 (AVX2, ~4× win) or f64x8 (AVX-512, ~8× win).
+            #[cfg(target_arch = "x86_64")]
+            {
+                let avx512f = std::arch::is_x86_feature_detected!("avx512f");
+                let avx2 = std::arch::is_x86_feature_detected!("avx2");
+                let sse42 = std::arch::is_x86_feature_detected!("sse4.2");
+                eprintln!(
+                    "[ferrite] SIMD: avx512f={} avx2={} sse4.2={}",
+                    avx512f, avx2, sse42
+                );
+            }
+            #[cfg(not(target_arch = "x86_64"))]
+            {
+                eprintln!("[ferrite] SIMD: non-x86_64 host (target_arch={})", std::env::consts::ARCH);
+            }
 
-        EngineConfig {
-            thread_count: threads,
-        }
-    });
+            EngineConfig {
+                thread_count: threads,
+            }
+        });
 
-    cfg.thread_count as jint
+        cfg.thread_count as jint
+    })
 }

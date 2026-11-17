@@ -39,94 +39,96 @@ pub extern "system" fn Java_me_apika_apikaprobe_RustBridge_computeEntityPhysics<
     results_buf: JByteBuffer<'local>,
     entity_count: jint,
 ) {
-    let count = entity_count.max(0) as usize;
-    if count == 0 {
-        return;
-    }
+    crate::ffi_guard::run(unsafe { env.unsafe_clone() }, "computeEntityPhysics", (), move || {
+        let count = entity_count.max(0) as usize;
+        if count == 0 {
+            return;
+        }
 
-    // --- Resolve buffer addresses ------------------------------------------
-    //
-    // Resolve the results buffer first: it's the only one we write to, and
-    // we need a valid pointer to stamp FALLBACK on any subsequent failure.
-    // JNI calls must never panic across the boundary, so every address /
-    // capacity fetch uses .ok() + early return.
+        // --- Resolve buffer addresses ------------------------------------------
+        //
+        // Resolve the results buffer first: it's the only one we write to, and
+        // we need a valid pointer to stamp FALLBACK on any subsequent failure.
+        // JNI calls must never panic across the boundary, so every address /
+        // capacity fetch uses .ok() + early return.
 
-    let Some(res_ptr) = env.get_direct_buffer_address(&results_buf).ok() else {
-        return;
-    };
-    let Some(res_cap) = env.get_direct_buffer_capacity(&results_buf).ok() else {
-        return;
-    };
+        let Some(res_ptr) = env.get_direct_buffer_address(&results_buf).ok() else {
+            return;
+        };
+        let Some(res_cap) = env.get_direct_buffer_capacity(&results_buf).ok() else {
+            return;
+        };
 
-    let result_bytes = count * std::mem::size_of::<EntityResult>();
-    if res_cap < result_bytes {
-        return; // can't safely write; Java will observe stale data, but it
-                // controls its own result buffer sizing — this is a bug there
-    }
+        let result_bytes = count * std::mem::size_of::<EntityResult>();
+        if res_cap < result_bytes {
+            return; // can't safely write; Java will observe stale data, but it
+                    // controls its own result buffer sizing — this is a bug there
+        }
 
-    let results: &mut [EntityResult] = unsafe {
-        slice::from_raw_parts_mut(res_ptr as *mut EntityResult, count)
-    };
+        let results: &mut [EntityResult] = unsafe {
+            slice::from_raw_parts_mut(res_ptr as *mut EntityResult, count)
+        };
 
-    // From here on, any early return must flag every result as FALLBACK so
-    // Java never reads uninitialized/stale adjusted motion as valid.
-    let Some(snap_ptr) = env.get_direct_buffer_address(&snapshot_buf).ok() else {
-        mark_all_fallback(results);
-        return;
-    };
-    let Some(snap_cap) = env.get_direct_buffer_capacity(&snapshot_buf).ok() else {
-        mark_all_fallback(results);
-        return;
-    };
+        // From here on, any early return must flag every result as FALLBACK so
+        // Java never reads uninitialized/stale adjusted motion as valid.
+        let Some(snap_ptr) = env.get_direct_buffer_address(&snapshot_buf).ok() else {
+            mark_all_fallback(results);
+            return;
+        };
+        let Some(snap_cap) = env.get_direct_buffer_capacity(&snapshot_buf).ok() else {
+            mark_all_fallback(results);
+            return;
+        };
 
-    let Some(req_ptr) = env.get_direct_buffer_address(&requests_buf).ok() else {
-        mark_all_fallback(results);
-        return;
-    };
-    let Some(req_cap) = env.get_direct_buffer_capacity(&requests_buf).ok() else {
-        mark_all_fallback(results);
-        return;
-    };
+        let Some(req_ptr) = env.get_direct_buffer_address(&requests_buf).ok() else {
+            mark_all_fallback(results);
+            return;
+        };
+        let Some(req_cap) = env.get_direct_buffer_capacity(&requests_buf).ok() else {
+            mark_all_fallback(results);
+            return;
+        };
 
-    let request_bytes = count * std::mem::size_of::<EntityRequest>();
-    if req_cap < request_bytes || snap_cap < SNAPSHOT_HEADER_BYTES {
-        mark_all_fallback(results);
-        return;
-    }
-
-    // --- Parse snapshot ----------------------------------------------------
-
-    let snap_bytes: &[u8] =
-        unsafe { slice::from_raw_parts(snap_ptr as *const u8, snap_cap) };
-    let snapshot = match unsafe { parse_snapshot(snap_bytes) } {
-        Some(s) => s,
-        None => {
+        let request_bytes = count * std::mem::size_of::<EntityRequest>();
+        if req_cap < request_bytes || snap_cap < SNAPSHOT_HEADER_BYTES {
             mark_all_fallback(results);
             return;
         }
-    };
 
-    // --- Cast request slice ------------------------------------------------
+        // --- Parse snapshot ----------------------------------------------------
 
-    let requests: &[EntityRequest] = unsafe {
-        slice::from_raw_parts(req_ptr as *const EntityRequest, count)
-    };
+        let snap_bytes: &[u8] =
+            unsafe { slice::from_raw_parts(snap_ptr as *const u8, snap_cap) };
+        let snapshot = match unsafe { parse_snapshot(snap_bytes) } {
+            Some(s) => s,
+            None => {
+                mark_all_fallback(results);
+                return;
+            }
+        };
 
-    // --- Dispatch ----------------------------------------------------------
+        // --- Cast request slice ------------------------------------------------
 
-    if count >= RAYON_THRESHOLD {
-        crate::engine::ensure_pool();
-        results
-            .par_iter_mut()
-            .zip(requests.par_iter())
-            .for_each(|(out, req)| {
-                collide_entity(req, &snapshot, out);
-            });
-    } else {
-        for i in 0..count {
-            collide_entity(&requests[i], &snapshot, &mut results[i]);
+        let requests: &[EntityRequest] = unsafe {
+            slice::from_raw_parts(req_ptr as *const EntityRequest, count)
+        };
+
+        // --- Dispatch ----------------------------------------------------------
+
+        if count >= RAYON_THRESHOLD {
+            crate::engine::ensure_pool();
+            results
+                .par_iter_mut()
+                .zip(requests.par_iter())
+                .for_each(|(out, req)| {
+                    collide_entity(req, &snapshot, out);
+                });
+        } else {
+            for i in 0..count {
+                collide_entity(&requests[i], &snapshot, &mut results[i]);
+            }
         }
-    }
+    })
 }
 
 /// Stamps FLAG_FALLBACK across every result entry. Called on any early-exit
