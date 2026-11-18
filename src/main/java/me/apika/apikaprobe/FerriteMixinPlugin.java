@@ -46,15 +46,31 @@ public class FerriteMixinPlugin implements IMixinConfigPlugin {
 		return null;
 	}
 
-	// Another mod mixing into vanilla's material rules turns the rule compiler's auto mode off; a property, so no game class loads here.
+	// Another mod mixing into vanilla's material rules or noise classes turns that kernel's auto mode off; a property, so no game class loads here.
 	@Override
 	public void acceptTargets(Set<String> myTargets, Set<String> otherTargets) {
 		for (String target : otherTargets) {
 			String name = target.replace('/', '.');
-			if (name.startsWith("net.minecraft.world.level.levelgen.material.")) {
+			if (name.startsWith("net.minecraft.world.level.levelgen.material.") && System.getProperty("ferrite.rules.yield") == null) {
 				System.setProperty("ferrite.rules.yield", name);
 				LOGGER.info("[ferrite] another mod mixes into {}: rule compiler off (-Dferrite.rules=on overrides)", name);
-				return;
+			}
+			if (name.startsWith("net.minecraft.world.level.levelgen.synth.") && System.getProperty("ferrite.noisekernel.yield") == null) {
+				System.setProperty("ferrite.noisekernel.yield", name);
+				LOGGER.info("[ferrite] another mod mixes into {}: noise kernel auto mode off (-Dferrite.noisekernel=on overrides)", name);
+			}
+			if (name.startsWith("net.minecraft.world.level.chunk.storage.IOWorker") && System.getProperty("ferrite.blendscan.yield") == null) {
+				System.setProperty("ferrite.blendscan.yield", name);
+				LOGGER.info("[ferrite] another mod mixes into {}: blending scan auto mode off (-Dferrite.blendscan=on overrides)", name);
+			}
+			if (name.equals("net.minecraft.world.level.levelgen.Beardifier") && System.getProperty("ferrite.beardwalk.yield") == null) {
+				System.setProperty("ferrite.beardwalk.yield", name);
+				LOGGER.info("[ferrite] another mod mixes into {}: beard walk auto mode off (-Dferrite.beardwalk=on overrides)", name);
+			}
+			if (name.startsWith("net.minecraft.world.level.levelgen.densityfunction.op.InterpolatedFunction")
+					&& System.getProperty("ferrite.cellfill.yield") == null) {
+				System.setProperty("ferrite.cellfill.yield", name);
+				LOGGER.info("[ferrite] another mod mixes into {}: cell fill auto mode off (-Dferrite.cellfill=on overrides)", name);
 			}
 		}
 	}

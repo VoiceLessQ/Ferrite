@@ -7,6 +7,22 @@ marks pre-release research builds.
 
 ## [Unreleased]
 
+### Added
+- **Blending scan, off by default.** Vanilla checks each new region
+  for old chunks with 1024 separate disk tasks; this does the same
+  check in 32. Same answer, compared against vanilla for 1 in 16
+  regions. On a 4-core server with a slow disk, pregenerating 2,601
+  chunks took 51.2 s against 94.8 s. On: `/ferrite blend on` or
+  `-Dferrite.blendscan=on`. Counters: `/ferrite blend report`.
+- **Terrain fill kernels, off by default.** Three pieces of the 26.3
+  terrain fill with the same float results as vanilla: the noise
+  layers (`/ferrite noise kernel on`), structure terrain blending
+  (`/ferrite beard on`) and the interpolation fill
+  (`/ferrite cellfill on`). With all three on, the same server spent
+  32% less time in terrain fill and pregenerated four 2,601-chunk
+  areas in 174.9 s against 194.4 s. Each has an oracle at 1 in 64 and
+  a `report` command.
+
 ### Changed
 - **Features turn themselves off on a mismatch.** When an oracle finds
   a difference from vanilla, the entity query filter, collider skip,

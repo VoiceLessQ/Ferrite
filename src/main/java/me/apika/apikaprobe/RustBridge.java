@@ -100,6 +100,26 @@ public class RustBridge {
 
   public static native void ffmBenchFill(double[] arr, double seed);
 
+  // 26.3 float noise kernel bench (noise_f32_jni.rs): perms are 256 bytes per layer, offsets x,y,z per layer, fudge <= 0 for plain Perlin.
+  public static native int dfRegisterNoiseStack(
+      byte[] perms, double[] offsets, double[] frequencies, float[] amplitudes, double[] fudgeYScales);
+
+  public static native int dfStackAddToVolume(
+      int id, int mode, float[] out,
+      int sizeX, int sizeY, int sizeZ, int minX, int minY, int minZ, int stepX, int stepY, int stepZ,
+      double xzScale, double yScale, float amplitude);
+
+  public static native void dfClearNoiseStacks();
+
+  // One live Perlin layer added into a DensityBuffer's array by the hoisted kernel; returns -1, buffer untouched, on bad input.
+  public static native int noiseAddToVolume(
+      byte[] perms, double offsetX, double offsetY, double offsetZ, boolean smeared, double fudgeYScale, float[] values,
+      int sizeX, int sizeY, int sizeZ, int minX, int minY, int minZ, int stepX, int stepY, int stepZ,
+      double xzScale, double yScale, float amplitude);
+
+  // InterpolatedFunction's block-step fill; dims: cell volume (9), cell counts (3), block volume (9), cell sizes (2).
+  public static native int cellFill(float[] cell, float[] out, int[] dims, float invXz, float invY);
+
   public static native void computeChunkTerrain(
       java.nio.ByteBuffer cornerDensities,
       java.nio.ByteBuffer outBlockIds,

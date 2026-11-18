@@ -7,9 +7,13 @@ import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
+import me.apika.apikaprobe.worldgen.BeardRegions;
 import me.apika.apikaprobe.worldgen.BiomeParity;
+import me.apika.apikaprobe.worldgen.BlendScan;
+import me.apika.apikaprobe.worldgen.CellFill;
 import me.apika.apikaprobe.worldgen.chunk.ChunkPrewarmer;
 import me.apika.apikaprobe.worldgen.DensityParity;
+import me.apika.apikaprobe.worldgen.NoiseKernel;
 import me.apika.apikaprobe.worldgen.OreKernel;
 import me.apika.apikaprobe.worldgen.RuleCompiler;
 import me.apika.apikaprobe.bridge.Ferrite;
@@ -26,6 +30,22 @@ final class WorldgenCommands {
 
 	private WorldgenCommands() {}
 
+
+	static int densityKernel(CommandContext<CommandSourceStack> ctx) {
+		sendFeedback(ctx, "[df-kernel] racing the 26.3 noise volume kernels (takes several seconds)", false);
+		try {
+			for (String line : me.apika.apikaprobe.bench.DfKernelBench.run(ctx.getSource().getServer())) {
+				sendFeedback(ctx, line, false);
+				Ferrite.LOGGER.info(line);
+			}
+		} catch (Throwable t) {
+			String msg = "[df-kernel] failed: " + t;
+			sendFeedback(ctx, msg, false);
+			Ferrite.LOGGER.error(msg, t);
+			return 0;
+		}
+		return Command.SINGLE_SUCCESS;
+	}
 
 	static int worldgenStatus(CommandContext<CommandSourceStack> ctx) {
 		if (!RustBridge.NATIVE_AVAILABLE) {
@@ -548,6 +568,38 @@ final class WorldgenCommands {
 		return Command.SINGLE_SUCCESS;
 	}
 
+	static int noiseKernelMode(CommandContext<CommandSourceStack> ctx, boolean on) {
+		NoiseKernel.enabled = on && RustBridge.NATIVE_AVAILABLE;
+		String msg = "[ferrite/noise] kernel=" + (NoiseKernel.enabled ? "on" : "off") + " (oracle 1/" + NoiseKernel.oracleRate
+				+ (on && !RustBridge.NATIVE_AVAILABLE ? ", native library not loaded" : "") + ")";
+		sendFeedback(ctx, msg, true);
+		Ferrite.LOGGER.info(msg);
+		return Command.SINGLE_SUCCESS;
+	}
+
+	static int noiseKernelOracle(CommandContext<CommandSourceStack> ctx) {
+		NoiseKernel.oracleRate = IntegerArgumentType.getInteger(ctx, "n");
+		String msg = "[ferrite/noise] oracle 1/" + NoiseKernel.oracleRate + " layer calls (0 = off)";
+		sendFeedback(ctx, msg, true);
+		Ferrite.LOGGER.info(msg);
+		return Command.SINGLE_SUCCESS;
+	}
+
+	static int noiseKernelReport(CommandContext<CommandSourceStack> ctx) {
+		String msg = NoiseKernel.report();
+		sendFeedback(ctx, msg, false);
+		Ferrite.LOGGER.info(msg);
+		return Command.SINGLE_SUCCESS;
+	}
+
+	static int noiseKernelReset(CommandContext<CommandSourceStack> ctx) {
+		NoiseKernel.reset();
+		String msg = "[ferrite/noise] counters reset";
+		sendFeedback(ctx, msg, true);
+		Ferrite.LOGGER.info(msg);
+		return Command.SINGLE_SUCCESS;
+	}
+
 	static int noiseRustGated(CommandContext<CommandSourceStack> ctx) {
 		sendFeedback(ctx, "[noise-rust] unavailable on 26.3: density function ports are gated pending the 26.3 rewrite port", false);
 		return Command.SINGLE_SUCCESS;
@@ -689,6 +741,105 @@ final class WorldgenCommands {
 			CommandContext<CommandSourceStack> ctx) {
 		RuleCompiler.reset();
 		String msg = "[ferrite/rules] counters reset";
+		sendFeedback(ctx, msg, true);
+		Ferrite.LOGGER.info(msg);
+		return Command.SINGLE_SUCCESS;
+	}
+
+	static int blendMode(
+			CommandContext<CommandSourceStack> ctx, boolean on) {
+		BlendScan.enabled = on;
+		String msg = "[ferrite/blend] mode=" + (on ? "on" : "off") + " (oracle 1/" + BlendScan.oracleRate
+				+ "; regions already scanned stay cached)";
+		sendFeedback(ctx, msg, true);
+		Ferrite.LOGGER.info(msg);
+		return Command.SINGLE_SUCCESS;
+	}
+
+	static int blendOracle(
+			CommandContext<CommandSourceStack> ctx) {
+		BlendScan.oracleRate = IntegerArgumentType.getInteger(ctx, "n");
+		String msg = "[ferrite/blend] oracle 1/" + BlendScan.oracleRate + " regions (0 = off)";
+		sendFeedback(ctx, msg, true);
+		Ferrite.LOGGER.info(msg);
+		return Command.SINGLE_SUCCESS;
+	}
+
+	static int blendReport(
+			CommandContext<CommandSourceStack> ctx) {
+		String msg = BlendScan.report();
+		sendFeedback(ctx, msg, false);
+		Ferrite.LOGGER.info(msg);
+		return Command.SINGLE_SUCCESS;
+	}
+
+	static int blendReset(
+			CommandContext<CommandSourceStack> ctx) {
+		BlendScan.reset();
+		String msg = "[ferrite/blend] counters reset";
+		sendFeedback(ctx, msg, true);
+		Ferrite.LOGGER.info(msg);
+		return Command.SINGLE_SUCCESS;
+	}
+
+	static int beardMode(CommandContext<CommandSourceStack> ctx, boolean on) {
+		BeardRegions.enabled = on;
+		String msg = "[ferrite/beard] mode=" + (on ? "on" : "off") + " (oracle 1/" + BeardRegions.oracleRate + ")";
+		sendFeedback(ctx, msg, true);
+		Ferrite.LOGGER.info(msg);
+		return Command.SINGLE_SUCCESS;
+	}
+
+	static int beardOracle(CommandContext<CommandSourceStack> ctx) {
+		BeardRegions.oracleRate = IntegerArgumentType.getInteger(ctx, "n");
+		String msg = "[ferrite/beard] oracle 1/" + BeardRegions.oracleRate + " volumes (0 = off)";
+		sendFeedback(ctx, msg, true);
+		Ferrite.LOGGER.info(msg);
+		return Command.SINGLE_SUCCESS;
+	}
+
+	static int beardReport(CommandContext<CommandSourceStack> ctx) {
+		String msg = BeardRegions.report();
+		sendFeedback(ctx, msg, false);
+		Ferrite.LOGGER.info(msg);
+		return Command.SINGLE_SUCCESS;
+	}
+
+	static int beardReset(CommandContext<CommandSourceStack> ctx) {
+		BeardRegions.reset();
+		String msg = "[ferrite/beard] counters reset";
+		sendFeedback(ctx, msg, true);
+		Ferrite.LOGGER.info(msg);
+		return Command.SINGLE_SUCCESS;
+	}
+
+	static int cellFillMode(CommandContext<CommandSourceStack> ctx, boolean on) {
+		CellFill.enabled = on && RustBridge.NATIVE_AVAILABLE;
+		String msg = "[ferrite/cellfill] mode=" + (CellFill.enabled ? "on" : "off") + " (oracle 1/" + CellFill.oracleRate
+				+ (on && !RustBridge.NATIVE_AVAILABLE ? ", native library not loaded" : "") + ")";
+		sendFeedback(ctx, msg, true);
+		Ferrite.LOGGER.info(msg);
+		return Command.SINGLE_SUCCESS;
+	}
+
+	static int cellFillOracle(CommandContext<CommandSourceStack> ctx) {
+		CellFill.oracleRate = IntegerArgumentType.getInteger(ctx, "n");
+		String msg = "[ferrite/cellfill] oracle 1/" + CellFill.oracleRate + " fills (0 = off)";
+		sendFeedback(ctx, msg, true);
+		Ferrite.LOGGER.info(msg);
+		return Command.SINGLE_SUCCESS;
+	}
+
+	static int cellFillReport(CommandContext<CommandSourceStack> ctx) {
+		String msg = CellFill.report();
+		sendFeedback(ctx, msg, false);
+		Ferrite.LOGGER.info(msg);
+		return Command.SINGLE_SUCCESS;
+	}
+
+	static int cellFillReset(CommandContext<CommandSourceStack> ctx) {
+		CellFill.reset();
+		String msg = "[ferrite/cellfill] counters reset";
 		sendFeedback(ctx, msg, true);
 		Ferrite.LOGGER.info(msg);
 		return Command.SINGLE_SUCCESS;

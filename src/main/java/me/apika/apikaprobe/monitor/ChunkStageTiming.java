@@ -22,7 +22,7 @@ public final class ChunkStageTiming {
 
 	// Pool-side work inside buildTerrain's async lambda (26.3), timed on the worker thread.
 	public static final String[] POOL_STAGES = { "doFill", "sampleVolume", "interp.sampleVolume",
-			"perlin.addToVolume", "smeared.addToVolume", "buildSurface", "generateCarvers" };
+			"perlin.addToVolume", "smeared.addToVolume", "rust.addToVolume", "rust.cellFill", "buildSurface", "generateCarvers" };
 
 	private static final ConcurrentHashMap<String, Stats> byStage = new ConcurrentHashMap<>();
 	// Per-thread start stack so nested timers (sampleVolume inside doFill) do not clobber each other.

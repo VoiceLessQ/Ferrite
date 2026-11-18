@@ -1,0 +1,128 @@
+package me.apika.apikaprobe.worldgen;
+
+import java.util.Arrays;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.LongAdder;
+
+import me.apika.apikaprobe.RustBridge;
+import me.apika.apikaprobe.bridge.Ferrite;
+import me.apika.apikaprobe.mixin.DensityBufferAccessor;
+import me.apika.apikaprobe.mixin.GradientNoiseAccessor;
+import me.apika.apikaprobe.mixin.SmearedPerlinNoiseAccessor;
+import me.apika.apikaprobe.monitor.ChunkStageTiming;
+
+import net.minecraft.world.level.levelgen.densityfunction.DensityBuffer;
+import net.minecraft.world.level.levelgen.densityfunction.DensityVolume;
+import net.minecraft.world.level.levelgen.synth.Noise;
+import net.minecraft.world.level.levelgen.synth.PerlinNoise;
+import net.minecraft.world.level.levelgen.synth.SmearedPerlinNoise;
+
+// Vanilla's Perlin volume layers through the Rust hoisted kernel, same floats; default off (-Dferrite.noisekernel=off|on|auto).
+public final class NoiseKernel {
+
+	private NoiseKernel() {}
+
+	// Set by FerriteMixinPlugin when another mod mixes into levelgen.synth; auto then stays off.
+	private static final String YIELD = System.getProperty("ferrite.noisekernel.yield");
+	private static final String MODE = System.getProperty("ferrite.noisekernel", "off");
+
+	public static volatile boolean enabled = RustBridge.NATIVE_AVAILABLE
+			&& ("on".equals(MODE) || ("auto".equals(MODE) && YIELD == null));
+
+	// 1 in N Rust layer calls also replay vanilla's kernel on a copy and compare every float; 0 disables.
+	public static volatile int oracleRate = Integer.getInteger("ferrite.noisekernel.oracle", 64);
+
+	// Below this many points the fixed JNI and table setup cost more than vanilla's whole fill.
+	private static final int MIN_POINTS = 32;
+
+	private static final LongAdder rustCalls = new LongAdder();
+	private static final LongAdder rustPoints = new LongAdder();
+	private static final LongAdder smallCalls = new LongAdder();
+	private static final LongAdder fallbacks = new LongAdder();
+	private static final LongAdder oracleCalls = new LongAdder();
+	private static final LongAdder mismatches = new LongAdder();
+	private static final AtomicLong callCount = new AtomicLong();
+	private static final AtomicInteger logged = new AtomicInteger();
+
+	public static void addToVolume(Noise noise, DensityBuffer buffer, DensityVolume volume, double xzScale, double yScale, float amplitude) {
+		if (!enabled) {
+			noise.addToVolume(buffer, volume, xzScale, yScale, amplitude);
+			return;
+		}
+		if (volume.size() < MIN_POINTS) {
+			smallCalls.increment();
+			noise.addToVolume(buffer, volume, xzScale, yScale, amplitude);
+			return;
+		}
+		// Exact classes only: a subclass from another mod keeps its own kernel.
+		Class<?> type = noise.getClass();
+		boolean smeared = type == SmearedPerlinNoise.class;
+		if (!smeared && type != PerlinNoise.class) {
+			fallbacks.increment();
+			noise.addToVolume(buffer, volume, xzScale, yScale, amplitude);
+			return;
+		}
+		float[] values = ((DensityBufferAccessor) buffer).ferrite$values();
+		int rate = oracleRate;
+		float[] before = rate > 0 && callCount.incrementAndGet() % rate == 0 ? Arrays.copyOf(values, volume.size()) : null;
+		GradientNoiseAccessor state = (GradientNoiseAccessor) noise;
+		double fudge = smeared ? ((SmearedPerlinNoiseAccessor) noise).ferrite$fudgeYScale() : 0.0;
+		ChunkStageTiming.begin();
+		int rc = RustBridge.noiseAddToVolume(state.ferrite$perms(), state.ferrite$offsetX(), state.ferrite$offsetY(), state.ferrite$offsetZ(),
+				smeared, fudge, values, volume.sizeX(), volume.sizeY(), volume.sizeZ(), volume.minBlockX(), volume.minBlockY(),
+				volume.minBlockZ(), volume.stepBlockX(), volume.stepBlockY(), volume.stepBlockZ(), xzScale, yScale, amplitude);
+		ChunkStageTiming.end("rust.addToVolume");
+		if (rc != 0) {
+			fallbacks.increment();
+			noise.addToVolume(buffer, volume, xzScale, yScale, amplitude);
+			return;
+		}
+		rustCalls.increment();
+		rustPoints.add(volume.size());
+		if (before != null) {
+			check(noise, before, values, volume, xzScale, yScale, amplitude);
+		}
+	}
+
+	// Replays vanilla's kernel from the pre-call contents and compares the floats bit for bit.
+	private static void check(Noise noise, float[] before, float[] values, DensityVolume volume, double xzScale, double yScale, float amplitude) {
+		int size = before.length;
+		DensityBuffer replay = DensityBuffer.createUnpooled(size);
+		System.arraycopy(before, 0, ((DensityBufferAccessor) replay).ferrite$values(), 0, size);
+		noise.addToVolume(replay, volume, xzScale, yScale, amplitude);
+		oracleCalls.increment();
+		for (int i = 0; i < size; i++) {
+			float vanilla = replay.get(i);
+			if (Float.floatToRawIntBits(vanilla) != Float.floatToRawIntBits(values[i])) {
+				mismatches.increment();
+				if (enabled) {
+					enabled = false;
+					me.apika.apikaprobe.bridge.FailSafe.report("noise kernel", "oracle mismatch");
+				}
+				if (logged.incrementAndGet() <= 20) {
+					Ferrite.LOGGER.warn("[ferrite/noise] MISMATCH {} {} xz={} y={} amp={} index {}: rust={} vanilla={}",
+							noise.getClass().getSimpleName(), volume, xzScale, yScale, amplitude, i, values[i], vanilla);
+				}
+				return;
+			}
+		}
+	}
+
+	public static String report() {
+		return String.format("[ferrite/noise] kernel=%s%s oracle=1/%d | rust: %d layer calls, %d points | small to vanilla: %d"
+				+ " | fallbacks=%d | oracle: %d calls %d mismatch",
+				enabled ? "on" : "off", YIELD == null ? "" : " (yields to a mixin in " + YIELD + ")", oracleRate,
+				rustCalls.sum(), rustPoints.sum(), smallCalls.sum(), fallbacks.sum(), oracleCalls.sum(), mismatches.sum());
+	}
+
+	public static void reset() {
+		rustCalls.reset();
+		rustPoints.reset();
+		smallCalls.reset();
+		fallbacks.reset();
+		oracleCalls.reset();
+		mismatches.reset();
+		logged.set(0);
+	}
+}
