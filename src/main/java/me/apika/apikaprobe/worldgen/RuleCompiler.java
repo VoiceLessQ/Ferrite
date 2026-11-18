@@ -338,7 +338,7 @@ public final class RuleCompiler {
 	}
 
 	// Oracle chunks run both evaluators on every block and keep vanilla's state.
-	private static final class Oracle implements RuleEvaluator {
+	static final class Oracle implements RuleEvaluator {
 		private final RuleEvaluator fast;
 		private final RuleEvaluator vanilla;
 
@@ -357,6 +357,10 @@ public final class RuleCompiler {
 				if (logged.incrementAndGet() <= 8) {
 					Ferrite.LOGGER.warn("[ferrite/rules] MISMATCH at {} {} {}: compiled={} vanilla={}",
 							blockX, blockY, blockZ, got, want);
+				}
+				if (enabled) {
+					enabled = false;
+					me.apika.apikaprobe.bridge.FailSafe.report("surface rule compiler", "oracle mismatch");
 				}
 			}
 			return want;

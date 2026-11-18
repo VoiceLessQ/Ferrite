@@ -193,6 +193,7 @@ public abstract class EntitySectionMixin implements SectionExtents {
 							"[entity-query-cache] GRID MISMATCH: expected {} actual {} box={}",
 							expected.size(), actual.size(), bb);
 				}
+				EntityCellIndex.tripOff("oracle mismatch");
 			}
 			for (EntityAccess e : expected) {
 				EntityCellIndex.delivered++;
@@ -267,6 +268,7 @@ public abstract class EntitySectionMixin implements SectionExtents {
 			}
 			if (!pass) {
 				EntityCellIndex.filteredOut++;
+				boolean wronglySkipped = false;
 				if (oracle) {
 					EntityCellIndex.oracleChecks++;
 					if (entity.getBoundingBox().intersects(bb)
@@ -275,9 +277,12 @@ public abstract class EntitySectionMixin implements SectionExtents {
 						Ferrite.LOGGER.warn(
 								"[entity-query-cache] MISMATCH: filter skipped intersecting entity {} pos={} box={}",
 								entity, BlockPos.of(packed), bb);
+						EntityCellIndex.tripOff("oracle mismatch");
+						wronglySkipped = true;
 					}
 				}
-				continue;
+				// A wrongly skipped entity still goes to the consumer, as vanilla would.
+				if (!wronglySkipped) continue;
 			}
 			if (type != null) {
 				Object cast = type.tryCast(entity);

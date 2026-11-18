@@ -7,6 +7,16 @@ marks pre-release research builds.
 
 ## [Unreleased]
 
+### Changed
+- **Features turn themselves off on a mismatch.** When an oracle finds
+  a difference from vanilla, the entity query filter, collider skip,
+  ore kernel or surface rule compiler switches off until restart and
+  vanilla takes over. The log names the feature. Before, a mismatch
+  was only logged.
+- **A native error no longer stops the server.** A failure inside the
+  native library now reaches Java as an exception. Cramming and the
+  redstone kernels fall back to vanilla for the rest of the session.
+
 ### Fixed
 - **Cramming crash with parallel entity ticking (#22).** Batches run before entity ticks; above 2048 mobs, vanilla cramming runs.
 - **Entity tick monitor crash with parallel entity ticking.** Shared counters are thread-safe.

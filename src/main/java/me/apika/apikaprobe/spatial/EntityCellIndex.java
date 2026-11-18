@@ -23,7 +23,15 @@ public final class EntityCellIndex {
 	private EntityCellIndex() {}
 
 	/** Master switch: default on since 0.7.2; kill with -Dferrite.entityquery.cache=false. */
-	public static final boolean ENABLED = !"false".equals(System.getProperty("ferrite.entityquery.cache"));
+	public static volatile boolean ENABLED = !"false".equals(System.getProperty("ferrite.entityquery.cache"));
+
+	/** First mismatch or native error: off until restart, vanilla runs. */
+	public static void tripOff(String reason) {
+		if (!ENABLED) return;
+		ENABLED = false;
+		me.apika.apikaprobe.bridge.FailSafe.report("entity query filter", reason);
+	}
+
 
 	/** Oracle: sample 1 in N filtered queries; 0 disables. Default 16 while alpha. */
 	public static final int ORACLE_RATE = Integer.getInteger("ferrite.entityquery.oracle", 16);

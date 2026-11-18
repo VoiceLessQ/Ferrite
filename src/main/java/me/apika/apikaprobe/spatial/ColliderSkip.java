@@ -33,7 +33,15 @@ public final class ColliderSkip {
 	private ColliderSkip() {}
 
 	/** Master switch: default on since 0.7.2; kill with -Dferrite.entityquery.colliderskip=false. */
-	public static final boolean ENABLED = !"false".equals(System.getProperty("ferrite.entityquery.colliderskip"));
+	public static volatile boolean ENABLED = !"false".equals(System.getProperty("ferrite.entityquery.colliderskip"));
+
+	/** First mismatch or native error: off until restart, vanilla runs. */
+	public static void tripOff(String reason) {
+		if (!ENABLED) return;
+		ENABLED = false;
+		me.apika.apikaprobe.bridge.FailSafe.report("collider skip", reason);
+	}
+
 
 	/** Oracle: sample 1 in N eligible queries with the vanilla walk; 0 disables. */
 	public static final int ORACLE_RATE = Integer.getInteger("ferrite.entityquery.colliderskip.oracle", 16);

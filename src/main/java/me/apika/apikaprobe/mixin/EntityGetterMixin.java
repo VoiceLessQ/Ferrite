@@ -50,6 +50,7 @@ public interface EntityGetterMixin {
 			me.apika.apikaprobe.bridge.Ferrite.LOGGER.warn(
 					"[collider-skip] MISMATCH: eligible query returned {} shapes, source={} box={}",
 					cir.getReturnValue().size(), source, testArea);
+			ColliderSkip.tripOff("oracle mismatch");
 		}
 	}
 }

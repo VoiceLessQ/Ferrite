@@ -709,6 +709,10 @@ public class WireHandler {
 					RedstoneHandoff.RESULT_BUF,
 					n);
 		} catch (UnsatisfiedLinkError | RuntimeException e) {
+			if (FerriteWireConfig.RUST_BFS) {
+				FerriteWireConfig.RUST_BFS = false;
+				me.apika.apikaprobe.bridge.FailSafe.report("redstone BFS kernel", e.toString());
+			}
 			// Native blew up — re-seed search with our drained wires so
 			// the Java fallback path runs cleanly. Clear rustIndex marks
 			// to keep state clean.
@@ -848,6 +852,10 @@ public class WireHandler {
 					RedstoneHandoff.AC_RESULT_BUF,
 					n);
 		} catch (UnsatisfiedLinkError | RuntimeException e) {
+			if (FerriteWireConfig.RUST_AC) {
+				FerriteWireConfig.RUST_AC = false;
+				me.apika.apikaprobe.bridge.FailSafe.report("redstone AC kernel", e.toString());
+			}
 			// Native blew up — re-seed search with our drained wires so
 			// the fallback path runs cleanly. Clear rustIndex marks.
 			for (int i = 0; i < n; i++) {

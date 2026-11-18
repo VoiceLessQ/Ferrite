@@ -417,7 +417,14 @@ public final class OreKernel {
 				Ferrite.LOGGER.warn("[ferrite/ore] MISMATCH doPlace at {}: blocks={} first={} placed vanilla={} kernel={} rng {}",
 						origin, diff, first, placed, shadow.placed(), sameRng ? "same" : "differs");
 			}
+			tripOff();
 		}
+	}
+
+	private static void tripOff() {
+		if (mode == OFF) return;
+		mode = OFF;
+		me.apika.apikaprobe.bridge.FailSafe.report("ore kernel", "oracle mismatch");
 	}
 
 	public static void checkScan(boolean kernel, boolean vanilla, BlockPos origin) {
@@ -427,6 +434,7 @@ public final class OreKernel {
 			if (logged.incrementAndGet() <= 8) {
 				Ferrite.LOGGER.warn("[ferrite/ore] MISMATCH scan at {}: kernel={} vanilla={}", origin, kernel, vanilla);
 			}
+			tripOff();
 		}
 	}
 
