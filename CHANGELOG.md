@@ -23,14 +23,16 @@ marks pre-release research builds.
   Flying into new terrain produced about 60% more chunks per second on
   a 24-core desktop and 18% more on a 4-core server. Vanilla value:
   `-Dferrite.ticketThrottle=0`.
-- **Terrain fill kernels, off by default.** Three pieces of the 26.3
+- **Terrain fill kernels, on by default.** Three pieces of the 26.3
   terrain fill with the same float results as vanilla: the noise
-  layers (`/ferrite noise kernel on`), structure terrain blending
-  (`/ferrite beard on`) and the interpolation fill
-  (`/ferrite cellfill on`). With all three on, the same server spent
-  32% less time in terrain fill and pregenerated four 2,601-chunk
-  areas in 174.9 s against 194.4 s. Each has an oracle at 1 in 64 and
-  a `report` command.
+  layers, structure terrain blending and the interpolation fill. With
+  all three on, the same server spent 32% less time in terrain fill
+  and pregenerated four 2,601-chunk areas in 174.9 s against 194.4 s.
+  Each has an oracle at 1 in 64 and a `report` command, and stays off
+  when another mod changes the same class. Off:
+  `/ferrite noise kernel off`, `/ferrite beard off`,
+  `/ferrite cellfill off`, or `-Dferrite.noisekernel=off`,
+  `-Dferrite.beardwalk=off`, `-Dferrite.cellfill=off`.
 
 ### Changed
 - **Features turn themselves off on a mismatch.** When an oracle finds

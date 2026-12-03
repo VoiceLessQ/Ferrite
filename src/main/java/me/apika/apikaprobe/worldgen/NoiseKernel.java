@@ -18,14 +18,14 @@ import net.minecraft.world.level.levelgen.synth.Noise;
 import net.minecraft.world.level.levelgen.synth.PerlinNoise;
 import net.minecraft.world.level.levelgen.synth.SmearedPerlinNoise;
 
-// Vanilla's Perlin volume layers through the Rust hoisted kernel, same floats; default off (-Dferrite.noisekernel=off|on|auto).
+// Vanilla's Perlin volume layers through the Rust hoisted kernel, same floats; default auto (-Dferrite.noisekernel=off|on|auto).
 public final class NoiseKernel {
 
 	private NoiseKernel() {}
 
 	// Set by FerriteMixinPlugin when another mod mixes into levelgen.synth; auto then stays off.
 	private static final String YIELD = System.getProperty("ferrite.noisekernel.yield");
-	private static final String MODE = System.getProperty("ferrite.noisekernel", "off");
+	private static final String MODE = System.getProperty("ferrite.noisekernel", "auto");
 
 	public static volatile boolean enabled = RustBridge.NATIVE_AVAILABLE
 			&& ("on".equals(MODE) || ("auto".equals(MODE) && YIELD == null));

@@ -15,14 +15,14 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.TerrainAdjustment;
 import net.minecraft.world.level.levelgen.structure.pools.JigsawJunction;
 
-// The Beardifier volume as one walk per piece over its reach, added in vanilla's order; default off (-Dferrite.beardwalk=off|on|auto).
+// The Beardifier volume as one walk per piece over its reach, added in vanilla's order; default auto (-Dferrite.beardwalk=off|on|auto).
 public final class BeardRegions {
 
 	private BeardRegions() {}
 
 	// Set by FerriteMixinPlugin when another mod mixes into the Beardifier; auto then stays off.
 	private static final String YIELD = System.getProperty("ferrite.beardwalk.yield");
-	private static final String MODE = System.getProperty("ferrite.beardwalk", "off");
+	private static final String MODE = System.getProperty("ferrite.beardwalk", "auto");
 
 	public static volatile boolean enabled = "on".equals(MODE) || ("auto".equals(MODE) && YIELD == null);
 

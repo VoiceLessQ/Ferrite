@@ -16,14 +16,14 @@ import net.minecraft.world.level.levelgen.densityfunction.DensityVolume;
 import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
 import net.minecraft.world.level.levelgen.densityfunction.ScopedDensityBuffer;
 
-// Interpolated nodes' block-step fill in Rust with a cell's columns side by side, same floats; default off (-Dferrite.cellfill=off|on|auto).
+// Interpolated nodes' block-step fill in Rust with a cell's columns side by side, same floats; default auto (-Dferrite.cellfill=off|on|auto).
 public final class CellFill {
 
 	private CellFill() {}
 
 	// Set by FerriteMixinPlugin when another mod mixes into InterpolatedFunction; auto then stays off.
 	private static final String YIELD = System.getProperty("ferrite.cellfill.yield");
-	private static final String MODE = System.getProperty("ferrite.cellfill", "off");
+	private static final String MODE = System.getProperty("ferrite.cellfill", "auto");
 
 	public static volatile boolean enabled = RustBridge.NATIVE_AVAILABLE
 			&& ("on".equals(MODE) || ("auto".equals(MODE) && YIELD == null));
