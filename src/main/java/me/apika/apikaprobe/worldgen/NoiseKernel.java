@@ -109,6 +109,14 @@ public final class NoiseKernel {
 		}
 	}
 
+	public static long oracleChecks() {
+		return oracleCalls.sum();
+	}
+
+	public static long mismatchCount() {
+		return mismatches.sum();
+	}
+
 	public static String report() {
 		return String.format("[ferrite/noise] kernel=%s%s oracle=1/%d | rust: %d layer calls, %d points | small to vanilla: %d"
 				+ " | fallbacks=%d | oracle: %d calls %d mismatch",

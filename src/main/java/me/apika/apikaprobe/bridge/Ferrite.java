@@ -94,6 +94,7 @@ public class Ferrite implements ModInitializer {
 		me.apika.apikaprobe.monitor.ChunkArrivalMonitor.register();
 		// Bench must register after the monitor so it reads this tick's deficit.
 		me.apika.apikaprobe.monitor.ArrivalFlightBench.register();
+		me.apika.apikaprobe.monitor.AutoTest.register();
 		EntityQueryMonitor.register();
 		me.apika.apikaprobe.spatial.ColliderSkip.register();
 		GoalSelectorMonitor.register();

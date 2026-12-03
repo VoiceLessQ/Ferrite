@@ -85,7 +85,7 @@ public final class ChunkStageTiming {
 		return false;
 	}
 
-	private static double meanMs(String stage) {
+	public static double meanMs(String stage) {
 		Stats s = byStage.get(stage);
 		if (s == null) return 0;
 		long count = s.count.get();

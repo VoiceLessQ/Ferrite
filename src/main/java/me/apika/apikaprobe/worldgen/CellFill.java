@@ -129,6 +129,14 @@ public final class CellFill {
 		}
 	}
 
+	public static long oracleChecks() {
+		return oracleFills.sum();
+	}
+
+	public static long mismatchCount() {
+		return mismatches.sum();
+	}
+
 	public static String report() {
 		return String.format("[ferrite/cellfill] mode=%s%s oracle=1/%d | fills=%d points=%d fallbacks=%d | oracle: %d fills %d mismatch",
 				enabled ? "on" : "off", YIELD == null ? "" : " (yields to a mixin in " + YIELD + ")", oracleRate,

@@ -131,6 +131,13 @@ loom {
 					programArg world.toString()
 				}
 			}
+			// Opt-in auto test: -Pferrite.autotest (or =speed,seconds,runsPerArm[,swap])
+			// creates a fresh world, flies off/on arms with frame timing, checks
+			// the oracles, writes run/autotest-result.txt and quits.
+			if (project.hasProperty("ferrite.autotest")) {
+				def spec = project.property("ferrite.autotest").toString()
+				vmArg "-Dferrite.autotest=${spec ?: 'default'}"
+			}
 			// Opt-in dispatcher latency + run-duration probe.
 			// Boot with -Pferrite.dispatcherProbe=true to enable from the
 			// start; otherwise toggle in-game via /ferrite probe dispatcher on.

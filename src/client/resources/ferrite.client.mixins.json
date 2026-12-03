@@ -5,6 +5,7 @@
 	"client": [
 		"ExampleClientMixin",
 		"EntityRenderMixin",
+		"FrameTimeMixin",
 		"MoreTabPregenMixin",
 		"CreateWorldScreenPregenMixin",
 		"GridLayoutTabAccessor"

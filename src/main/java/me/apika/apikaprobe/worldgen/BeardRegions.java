@@ -171,6 +171,14 @@ public final class BeardRegions {
 		return hi < lo ? 0 : hi - lo + 1;
 	}
 
+	public static long oracleChecks() {
+		return oracleVolumes.sum();
+	}
+
+	public static long mismatchCount() {
+		return mismatches.sum();
+	}
+
 	public static String report() {
 		return String.format("[ferrite/beard] mode=%s%s oracle=1/%d | volumes=%d terms walked=%d vanilla would scan=%d"
 				+ " | oracle: %d volumes %d mismatch",

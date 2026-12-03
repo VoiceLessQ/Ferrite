@@ -155,6 +155,14 @@ public final class BlendScan {
 		});
 	}
 
+	public static long oracleChecks() {
+		return oracleRegions.sum();
+	}
+
+	public static long mismatchCount() {
+		return mismatches.sum() + replayErrors.sum();
+	}
+
 	public static String report() {
 		return String.format("[ferrite/blend] mode=%s%s oracle=1/%d | rows: regions=%d old=%d total=%.1fms max=%.1fms"
 				+ " | vanilla: regions=%d total=%.1fms max=%.1fms | oracle: %d regions %d mismatch %d replay errors",
