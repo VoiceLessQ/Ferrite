@@ -36,6 +36,28 @@ public final class NoiseKernel {
 	// Below this many points the fixed JNI and table setup cost more than vanilla's whole fill.
 	private static final int MIN_POINTS = 32;
 
+	// Debug: every Nth small call records its size and callers; 0 is off.
+	private static final int SMALL_TRACE = Integer.getInteger("ferrite.noisekernel.smallTrace", 0);
+	private static final AtomicLong smallSeen = new AtomicLong();
+	private static final java.util.concurrent.ConcurrentHashMap<String, LongAdder> smallTraces = new java.util.concurrent.ConcurrentHashMap<>();
+
+	private static void traceSmall(DensityVolume volume) {
+		java.util.List<String> all = StackWalker.getInstance().walk(st -> st
+				.filter(f -> !f.getClassName().startsWith("java.") && !f.getMethodName().startsWith("sample"))
+				.map(f -> f.getClassName().substring(f.getClassName().lastIndexOf('.') + 1) + "." + f.getMethodName())
+				.collect(java.util.stream.Collectors.toList()));
+		String frames = String.join(" < ", all.subList(Math.max(0, all.size() - 10), all.size()));
+		String key = volume.sizeX() + "x" + volume.sizeY() + "x" + volume.sizeZ() + " | " + frames;
+		smallTraces.computeIfAbsent(key, k -> new LongAdder()).increment();
+	}
+
+	public static String smallTraceReport() {
+		StringBuilder sb = new StringBuilder("[ferrite/noise] small call traces (1 in " + SMALL_TRACE + ")");
+		smallTraces.entrySet().stream().sorted((x, y) -> Long.compare(y.getValue().sum(), x.getValue().sum())).limit(12)
+				.forEach(e -> sb.append("\n  ").append(e.getValue().sum()).append("  ").append(e.getKey()));
+		return sb.toString();
+	}
+
 	private static final LongAdder rustCalls = new LongAdder();
 	private static final LongAdder rustPoints = new LongAdder();
 	private static final LongAdder smallCalls = new LongAdder();
@@ -52,6 +74,7 @@ public final class NoiseKernel {
 		}
 		if (volume.size() < MIN_POINTS) {
 			smallCalls.increment();
+			if (SMALL_TRACE > 0 && smallSeen.incrementAndGet() % SMALL_TRACE == 0) traceSmall(volume);
 			noise.addToVolume(buffer, volume, xzScale, yScale, amplitude);
 			return;
 		}
@@ -121,7 +144,8 @@ public final class NoiseKernel {
 		return String.format("[ferrite/noise] kernel=%s%s oracle=1/%d | rust: %d layer calls, %d points | small to vanilla: %d"
 				+ " | fallbacks=%d | oracle: %d calls %d mismatch",
 				enabled ? "on" : "off", YIELD == null ? "" : " (yields to a mixin in " + YIELD + ")", oracleRate,
-				rustCalls.sum(), rustPoints.sum(), smallCalls.sum(), fallbacks.sum(), oracleCalls.sum(), mismatches.sum());
+				rustCalls.sum(), rustPoints.sum(), smallCalls.sum(), fallbacks.sum(), oracleCalls.sum(), mismatches.sum())
+				+ (SMALL_TRACE > 0 ? "\n" + smallTraceReport() : "");
 	}
 
 	public static void reset() {
