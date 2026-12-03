@@ -85,7 +85,9 @@
 		"BeardifierRegionMixin",
 		"InterpolatedSamplerInvoker",
 		"InterpolatedSamplerFillMixin",
-		"AbstractConsecutiveExecutorDurationMixin"
+		"AbstractConsecutiveExecutorDurationMixin",
+		"MinecraftServerCreateTimingMixin",
+		"PlayerSpawnFinderTimingMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
