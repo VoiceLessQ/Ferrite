@@ -46,6 +46,9 @@ marks pre-release research builds.
   an existing 185 MB world on the same disk took 2180 to 2387 ms
   against 3888 to 4485 ms (three boots each, alternating).
   `./gradlew runClient -Pferrite.opentest=<world>` repeats the timing.
+  Creating a world with both changes took 2447 to 2776 ms against
+  5819 to 6547 ms (server start time from the log, three boots each,
+  alternating), close to the 2.3 s of the in-memory saves folder.
 
 ### Changed
 - **Faster world load.** Ferrite reads the 7,594 biome entries of the
