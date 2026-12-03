@@ -8,5 +8,6 @@ public class FerriteClient implements ClientModInitializer {
 		ClientLagMonitor.register();
 		EntityRenderMonitor.register();
 		AutoTestClient.register();
+		OpenTestClient.register();
 	}
 }

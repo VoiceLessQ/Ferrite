@@ -141,6 +141,14 @@ loom {
 					vmArg "-Dferrite.autotest.throttle=${project.property('ferrite.autotest.throttle')}"
 				}
 			}
+			// Opt-in world open timing: -Pferrite.opentest=<world under run/saves>
+			// opens it from the title screen, writes run/opentest-result.txt, quits.
+			if (project.hasProperty("ferrite.opentest")) {
+				vmArg "-Dferrite.opentest=${project.property('ferrite.opentest')}"
+			}
+			if (project.hasProperty("ferrite.openSave")) {
+				vmArg "-Dferrite.openSave=${project.property('ferrite.openSave')}"
+			}
 			// Opt-in dispatcher latency + run-duration probe.
 			// Boot with -Pferrite.dispatcherProbe=true to enable from the
 			// start; otherwise toggle in-game via /ferrite probe dispatcher on.
