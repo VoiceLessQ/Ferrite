@@ -50,20 +50,18 @@ marks pre-release research builds.
   session and logs a warning. Off by default.
 - **Queued save at world open, opt-in.** When a singleplayer world
   opens, vanilla saves everything and waits until the disk confirms
-  it. With `-Dferrite.openSave=queued` the same save is handed to the
-  background writers like an autosave and the game goes on. On a
-  spinning hard disk, creating a world took 3.6 to 4.4 s against 5.7
-  to 6.9 s (three runs each); with the saves folder in memory vanilla
-  takes 2.3 s, so an SSD has little to gain. Off by default.
-  Vanilla also writes `level.dat` twice within a second at world open
-  and waits for the disk both times. In queued mode both writes run
-  behind, in order, and any later save waits for them first. Opening
-  an existing 185 MB world on the same disk took 2180 to 2387 ms
-  against 3888 to 4485 ms (three boots each, alternating).
-  `./gradlew runClient -Pferrite.opentest=<world>` repeats the timing.
-  Creating a world with both changes took 2447 to 2776 ms against
-  5819 to 6547 ms (server start time from the log, three boots each,
-  alternating), close to the 2.3 s of the in-memory saves folder.
+  it, and it writes `level.dat` twice within a second. With
+  `-Dferrite.openSave=queued` the save is handed to the background
+  writers like an autosave, both `level.dat` writes run behind in
+  order, and any later save waits for them first. On a spinning hard
+  disk, three boots each, alternating: creating a world took 2447 to
+  2776 ms against 5819 to 6547 ms (server start time from the log),
+  and opening an existing 185 MB world took 2180 to 2387 ms against
+  3888 to 4485 ms. With the saves folder in memory vanilla creates a
+  world in 2.3 s, so an SSD has little to gain. It needs the atomic
+  save above and switches it on. Off by default.
+  `./gradlew runClient -Pferrite.opentest=<world>` repeats the open
+  timing.
 
 ### Changed
 - **Faster world load.** Ferrite reads the 7,594 biome entries of the
