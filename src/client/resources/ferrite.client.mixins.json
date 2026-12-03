@@ -9,7 +9,9 @@
 		"MoreTabPregenMixin",
 		"CreateWorldScreenPregenMixin",
 		"GridLayoutTabAccessor",
-		"IntegratedServerOpenSaveMixin"
+		"IntegratedServerOpenSaveMixin",
+		"LevelStorageAccessOpenSaveMixin",
+		"MinecraftOpenSaveMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

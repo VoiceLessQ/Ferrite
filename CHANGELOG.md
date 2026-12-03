@@ -40,6 +40,12 @@ marks pre-release research builds.
   spinning hard disk, creating a world took 3.6 to 4.4 s against 5.7
   to 6.9 s (three runs each); with the saves folder in memory vanilla
   takes 2.3 s, so an SSD has little to gain. Off by default.
+  Vanilla also writes `level.dat` twice within a second at world open
+  and waits for the disk both times. In queued mode both writes run
+  behind, in order, and any later save waits for them first. Opening
+  an existing 185 MB world on the same disk took 2180 to 2387 ms
+  against 3888 to 4485 ms (three boots each, alternating).
+  `./gradlew runClient -Pferrite.opentest=<world>` repeats the timing.
 
 ### Changed
 - **Faster world load.** Ferrite reads the 7,594 biome entries of the
