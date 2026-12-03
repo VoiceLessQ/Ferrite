@@ -137,6 +137,9 @@ loom {
 			if (project.hasProperty("ferrite.autotest")) {
 				def spec = project.property("ferrite.autotest").toString()
 				vmArg "-Dferrite.autotest=${spec ?: 'default'}"
+				if (project.hasProperty("ferrite.autotest.throttle")) {
+					vmArg "-Dferrite.autotest.throttle=${project.property('ferrite.autotest.throttle')}"
+				}
 			}
 			// Opt-in dispatcher latency + run-duration probe.
 			// Boot with -Pferrite.dispatcherProbe=true to enable from the

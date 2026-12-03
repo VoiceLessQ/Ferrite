@@ -67,6 +67,7 @@
 		"MaterialSystemRuleCompilerMixin",
 		"WorldGenRegionAccessor",
 		"IOWorkerBlendScanMixin",
+		"TicketThrottleProbeMixin",
 		"IOWorkerPendingStoreAccessor",
 		"DensityVolumeTimingMixin",
 		"PerlinVolumeTimingMixin",

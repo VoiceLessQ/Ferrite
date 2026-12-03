@@ -28,6 +28,19 @@ public final class AutoTest {
 	private AutoTest() {}
 
 	private static final String SPEC = System.getProperty("ferrite.autotest");
+	// When set, the arms switch the ticket throttle probe instead of the features.
+	private static final int[] LIMITS = parseLimits(System.getProperty("ferrite.autotest.throttle"));
+	private static final int ARMS = LIMITS == null ? 2 : LIMITS.length;
+
+	// "32" compares vanilla against 32; a list such as "4,8,16,32" sweeps every value (0 or 4 = vanilla).
+	private static int[] parseLimits(String spec) {
+		if (spec == null || spec.isBlank()) return null;
+		String[] p = spec.split(",");
+		if (p.length == 1) return new int[] { 0, Integer.parseInt(p[0].trim()) };
+		int[] out = new int[p.length];
+		for (int i = 0; i < p.length; i++) out[i] = Integer.parseInt(p[i].trim());
+		return out;
+	}
 	public static final boolean REQUESTED = SPEC != null;
 
 	public static volatile boolean finished = false;
@@ -40,11 +53,13 @@ public final class AutoTest {
 	private static final int ORACLE_SECONDS = 30;
 	private static final double FLY_Y = 200.0;
 	private static final float PITCH = 20.0f;
+	// Runs once per generated chunk on the serial lane.
+	private static final String CHUNK_DONE_STAGE = "generateFeatures";
 
 	private enum Phase { WAIT, SETTLE, WARMUP, FLY, DONE }
 
 	private static Phase phase = Phase.WAIT;
-	private static int speed = 30;
+	private static int speed = 100;
 	private static int seconds = 60;
 	private static int runsPerArm = 2;
 	private static boolean swap = false;
@@ -56,10 +71,16 @@ public final class AutoTest {
 	private static long deficitMax;
 	private static long sampled;
 	private static double fillSeconds;
+	private static long flyStartNanos;
+	private static long flyStartCpu;
+	private static long flyStartChunks;
+	private static final String[] stageReports = new String[ARMS];
+	private static final String[] threadReports = new String[ARMS];
+	private static java.util.Map<Long, Long> flyStartThreads;
 	private static String abortReason = null;
 	private static final List<Run> runs = new ArrayList<>();
 
-	private record Run(String arm, int strip, FrameStats.Summary frames, double deficitAvg, long deficitMax, double fillSeconds, double doFillMs) {}
+	private record Run(String arm, int strip, FrameStats.Summary frames, double deficitAvg, long deficitMax, double fillSeconds, double doFillMs, double chunksPerSec, double coresBusy) {}
 
 	public static void register() {
 		if (!REQUESTED) return;
@@ -77,7 +98,18 @@ public final class AutoTest {
 	}
 
 	private static int totalRuns() {
-		return 2 * runsPerArm + 1;
+		return ARMS * runsPerArm + 1;
+	}
+
+	private static int armIndex() {
+		if (oracleRun()) return ARMS - 1;
+		int i = runIndex % ARMS;
+		return swap ? ARMS - 1 - i : i;
+	}
+
+	private static String armLabel(int arm) {
+		if (ARMS == 2) return arm == 1 ? "on" : "off";
+		return "L" + (LIMITS[arm] > 0 ? LIMITS[arm] : 4);
 	}
 
 	private static boolean oracleRun() {
@@ -85,7 +117,7 @@ public final class AutoTest {
 	}
 
 	private static boolean armOn() {
-		return oracleRun() || ((runIndex % 2) == 1) != swap;
+		return armIndex() == ARMS - 1;
 	}
 
 	private static void onTick(MinecraftServer server) {
@@ -112,6 +144,10 @@ public final class AutoTest {
 				deficitSum = 0L;
 				deficitMax = 0L;
 				sampled = 0L;
+				flyStartNanos = System.nanoTime();
+				flyStartCpu = processCpuNanos();
+				flyStartThreads = threadCpu();
+				flyStartChunks = ChunkStageTiming.count(CHUNK_DONE_STAGE);
 				FrameStats.begin();
 				flying = true;
 				phase = Phase.FLY;
@@ -126,8 +162,15 @@ public final class AutoTest {
 					return;
 				}
 				flying = false;
-				Run run = new Run(oracleRun() ? "oracle" : armOn() ? "on" : "off", runIndex, FrameStats.end(),
-						sampled > 0 ? deficitSum / (double) sampled : 0.0, deficitMax, fillSeconds, ChunkStageTiming.meanMs("doFill"));
+				double wall = (System.nanoTime() - flyStartNanos) / 1e9;
+				double chunksPerSec = (ChunkStageTiming.count(CHUNK_DONE_STAGE) - flyStartChunks) / wall;
+				double coresBusy = (processCpuNanos() - flyStartCpu) / 1e9 / wall;
+				if (!oracleRun()) {
+					stageReports[armIndex()] = ChunkStageTiming.report();
+					threadReports[armIndex()] = busiestThreads(flyStartThreads, wall);
+				}
+				Run run = new Run(oracleRun() ? "oracle" : armLabel(armIndex()), runIndex, FrameStats.end(),
+						sampled > 0 ? deficitSum / (double) sampled : 0.0, deficitMax, fillSeconds, ChunkStageTiming.meanMs("doFill"), chunksPerSec, coresBusy);
 				runs.add(run);
 				Ferrite.LOGGER.info("[autotest] run {}/{} {}: {} | {}", runIndex + 1, totalRuns(), run.arm, run.frames, speedText(run));
 				runIndex++;
@@ -166,6 +209,10 @@ public final class AutoTest {
 
 	private static void startStrip(MinecraftServer server, ServerPlayer player) {
 		boolean on = armOn();
+		if (LIMITS != null) {
+			TicketThrottleProbe.limit = LIMITS[armIndex()];
+			on = oracleRun();
+		}
 		BlendScan.enabled = on;
 		BeardRegions.enabled = on;
 		NoiseKernel.enabled = on && RustBridge.NATIVE_AVAILABLE;
@@ -204,6 +251,11 @@ public final class AutoTest {
 		out.add("FRAMES: " + frameVerdict());
 		out.add("SPEED: " + speedVerdict());
 		out.add("");
+		if (LIMITS != null) out.add("arms: ticket throttle " + java.util.Arrays.toString(LIMITS) + " (0 = vanilla 4); features off outside the oracle run");
+		if (ARMS > 2) {
+			out.add("by arm (mean): chunks/s | cores busy | first area fill s | chunk deficit | p99 ms | 1% low fps | stutters/min | hitches");
+			for (int a = 0; a < ARMS; a++) out.add(armRow(armLabel(a)));
+		}
 		out.add(String.format("conditions: %d b/s, %d s per run, %d runs per arm%s, %s, unfocused ticks while recording=%d",
 				speed, seconds, runsPerArm, swap ? ", swapped" : "", clientSettings, unfocusedTicks));
 		for (Run r : runs) {
@@ -214,6 +266,13 @@ public final class AutoTest {
 		out.add(BeardRegions.report());
 		out.add(NoiseKernel.report());
 		out.add(CellFill.report());
+		for (int a = 0; a < ARMS; a++) {
+			if (stageReports[a] == null) continue;
+			out.add("");
+			out.add("stages, last " + armLabel(a) + " run:");
+			out.add(stageReports[a]);
+			out.add("busiest threads, share of one core: " + threadReports[a]);
+		}
 		for (String line : out) Ferrite.LOGGER.info("[autotest] {}", line);
 		try {
 			Files.write(FabricLoader.getInstance().getGameDir().resolve("autotest-result.txt"), out);
@@ -229,29 +288,79 @@ public final class AutoTest {
 	}
 
 	private static String speedText(Run r) {
-		return String.format("first area filled in %.1f s%s, doFill %.3f ms/chunk, chunk deficit avg=%.1f max=%d",
-				r.fillSeconds, r.fillSeconds >= WARMUP_CAP_TICKS / 20.0 ? " (cap)" : "", r.doFillMs, r.deficitAvg, r.deficitMax);
+		return String.format("%.1f chunks/s, %.1f cores busy, first area filled in %.1f s%s, doFill %.3f ms/chunk, chunk deficit avg=%.1f max=%d",
+				r.chunksPerSec, r.coresBusy, r.fillSeconds, r.fillSeconds >= WARMUP_CAP_TICKS / 20.0 ? " (cap)" : "", r.doFillMs, r.deficitAvg, r.deficitMax);
+	}
+
+	private static String armRow(String label) {
+		double rate = 0, cores = 0, fill = 0, deficit = 0, p99 = 0, low = 0, stutter = 0;
+		int hitches = 0;
+		int n = 0;
+		for (Run r : runs) {
+			if (!r.arm.equals(label)) continue;
+			rate += r.chunksPerSec;
+			cores += r.coresBusy;
+			fill += r.fillSeconds;
+			deficit += r.deficitAvg;
+			p99 += r.frames.p99Ms();
+			low += r.frames.low1Fps();
+			stutter += r.frames.stuttersPerMin();
+			hitches += r.frames.hitches();
+			n++;
+		}
+		if (n == 0) return label + " no runs";
+		return String.format("  %-4s %6.1f | %4.1f | %4.1f | %6.1f | %5.2f | %5.1f | %5.1f | %d",
+				label, rate / n, cores / n, fill / n, deficit / n, p99 / n, low / n, stutter / n, hitches);
 	}
 
 	// Mean per arm of the teleport fill time and the noise fill cost; lower is faster.
 	private static String speedVerdict() {
 		double[] fill = new double[2];
 		double[] doFill = new double[2];
+		double[] rate = new double[2];
 		int[] n = new int[2];
 		for (Run r : runs) {
 			if (r.arm.equals("oracle")) continue;
 			int a = r.arm.equals("on") ? 1 : 0;
+			rate[a] += r.chunksPerSec;
 			fill[a] += r.fillSeconds;
 			doFill[a] += r.doFillMs;
 			n[a]++;
 		}
+		if (ARMS > 2) return "see the by-arm table";
 		if (n[0] == 0 || n[1] == 0) return "NO DATA";
 		for (int a = 0; a < 2; a++) {
 			fill[a] /= n[a];
 			doFill[a] /= n[a];
+			rate[a] /= n[a];
 		}
-		return String.format("first area fill off=%.1f s on=%.1f s (%+.0f%%) | doFill off=%.3f on=%.3f ms/chunk (%+.0f%%)",
-				fill[0], fill[1], pct(fill[0], fill[1]), doFill[0], doFill[1], pct(doFill[0], doFill[1]));
+		return String.format("chunks/s off=%.1f on=%.1f (%+.0f%%) | first area fill off=%.1f s on=%.1f s (%+.0f%%) | doFill off=%.3f on=%.3f ms/chunk (%+.0f%%)",
+				rate[0], rate[1], pct(rate[0], rate[1]), fill[0], fill[1], pct(fill[0], fill[1]), doFill[0], doFill[1], pct(doFill[0], doFill[1]));
+	}
+
+	private static java.util.Map<Long, Long> threadCpu() {
+		java.lang.management.ThreadMXBean bean = java.lang.management.ManagementFactory.getThreadMXBean();
+		java.util.Map<Long, Long> cpu = new java.util.HashMap<>();
+		for (long id : bean.getAllThreadIds()) cpu.put(id, bean.getThreadCpuTime(id));
+		return cpu;
+	}
+
+	private static String busiestThreads(java.util.Map<Long, Long> start, double wallSeconds) {
+		java.lang.management.ThreadMXBean bean = java.lang.management.ManagementFactory.getThreadMXBean();
+		List<String> rows = new ArrayList<>();
+		for (long id : bean.getAllThreadIds()) {
+			java.lang.management.ThreadInfo info = bean.getThreadInfo(id);
+			long now = bean.getThreadCpuTime(id);
+			if (info == null || now < 0) continue;
+			double share = (now - start.getOrDefault(id, 0L)) / 1e9 / wallSeconds;
+			if (share >= 0.05) rows.add(String.format("%3.0f%% %s", share * 100.0, info.getThreadName()));
+		}
+		rows.sort(java.util.Comparator.reverseOrder());
+		return String.join(", ", rows.subList(0, Math.min(14, rows.size())));
+	}
+
+	private static long processCpuNanos() {
+		return ((com.sun.management.OperatingSystemMXBean) java.lang.management.ManagementFactory.getOperatingSystemMXBean()).getProcessCpuTime();
 	}
 
 	private static double pct(double off, double on) {
@@ -273,6 +382,7 @@ public final class AutoTest {
 			hitches[a] += r.frames.hitches();
 			n[a]++;
 		}
+		if (ARMS > 2) return unfocusedTicks > 0 ? "UNRELIABLE (window lost focus)" : "see the by-arm table";
 		if (n[0] == 0 || n[1] == 0) return "NO DATA (no frames recorded in one arm)";
 		for (int a = 0; a < 2; a++) {
 			p99[a] /= n[a];
@@ -281,7 +391,7 @@ public final class AutoTest {
 		}
 		boolean worse = (p99[1] > p99[0] * 1.2 && p99[1] - p99[0] > 2.0) || (stutter[1] > stutter[0] * 1.5 && stutter[1] - stutter[0] > 3.0)
 				|| hitches[1] > hitches[0] + 2;
-		String verdict = unfocusedTicks > 0 ? "UNRELIABLE (window lost focus)" : worse ? "WORSE with features on" : "OK";
+		String verdict = unfocusedTicks > 0 ? "UNRELIABLE (window lost focus)" : worse ? "WORSE in the on arm" : "OK";
 		return String.format("%s | off: p99=%.2f ms 1%%low=%.1f fps stutters=%.1f/min hitches=%d | on: p99=%.2f ms 1%%low=%.1f fps stutters=%.1f/min hitches=%d",
 				verdict, p99[0], low[0], stutter[0], hitches[0], p99[1], low[1], stutter[1], hitches[1]);
 	}
