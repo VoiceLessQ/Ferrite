@@ -30,6 +30,8 @@ public final class AutoTest {
 	private static final String SPEC = System.getProperty("ferrite.autotest");
 	// When set, the arms switch the ticket throttle probe instead of the features.
 	private static final int[] LIMITS = parseLimits(System.getProperty("ferrite.autotest.throttle"));
+	// Keeps the blend scan and kernels on in the throttle arms too.
+	private static final boolean FEATURES_ON = "on".equals(System.getProperty("ferrite.autotest.features"));
 	private static final int ARMS = LIMITS == null ? 2 : LIMITS.length;
 
 	// "32" compares vanilla against 32; a list such as "4,8,16,32" sweeps every value (0 or 4 = vanilla).
@@ -133,6 +135,7 @@ public final class AutoTest {
 					phase = Phase.DONE;
 					return;
 				}
+				if (server.isDedicatedServer()) clientSettings = "dedicated server, frame columns are server ticks, viewDistance=" + server.getPlayerList().getViewDistance();
 				Ferrite.LOGGER.info("[autotest] {} b/s x {} s, {} runs per arm{}, then {} s with oracles at 1/1",
 						speed, seconds, runsPerArm, swap ? " (arm order swapped)" : "", ORACLE_SECONDS);
 				startStrip(server, player);
@@ -153,6 +156,8 @@ public final class AutoTest {
 				phase = Phase.FLY;
 			}
 			case FLY -> {
+				// No frames on a dedicated server: the frame columns hold server tick times instead.
+				if (server.isDedicatedServer()) FrameStats.frame();
 				long d = ChunkArrivalMonitor.lastDeficit;
 				sampled++;
 				deficitSum += d;
@@ -211,7 +216,7 @@ public final class AutoTest {
 		boolean on = armOn();
 		if (LIMITS != null) {
 			TicketThrottleProbe.limit = LIMITS[armIndex()];
-			on = oracleRun();
+			on = oracleRun() || FEATURES_ON;
 		}
 		BlendScan.enabled = on;
 		BeardRegions.enabled = on;
@@ -251,7 +256,7 @@ public final class AutoTest {
 		out.add("FRAMES: " + frameVerdict());
 		out.add("SPEED: " + speedVerdict());
 		out.add("");
-		if (LIMITS != null) out.add("arms: ticket throttle " + java.util.Arrays.toString(LIMITS) + " (0 = vanilla 4); features off outside the oracle run");
+		if (LIMITS != null) out.add("arms: ticket throttle " + java.util.Arrays.toString(LIMITS) + " (0 = vanilla 4); features " + (FEATURES_ON ? "on in every run" : "off outside the oracle run"));
 		if (ARMS > 2) {
 			out.add("by arm (mean): chunks/s | cores busy | first area fill s | chunk deficit | p99 ms | 1% low fps | stutters/min | hitches");
 			for (int a = 0; a < ARMS; a++) out.add(armRow(armLabel(a)));

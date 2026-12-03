@@ -8,12 +8,21 @@ marks pre-release research builds.
 ## [Unreleased]
 
 ### Added
-- **Blending scan, off by default.** Vanilla checks each new region
+- **Blending scan, on by default.** Vanilla checks each new region
   for old chunks with 1024 separate disk tasks; this does the same
   check in 32. Same answer, compared against vanilla for 1 in 16
   regions. On a 4-core server with a slow disk, pregenerating 2,601
-  chunks took 51.2 s against 94.8 s. On: `/ferrite blend on` or
-  `-Dferrite.blendscan=on`. Counters: `/ferrite blend report`.
+  chunks took 51.2 s against 94.8 s, and a player flying into new
+  terrain got 53 chunks per second against 29 to 39, without the 2 to
+  10 second server stalls vanilla had there. It stays off when another
+  mod changes the same class. Off: `/ferrite blend off` or
+  `-Dferrite.blendscan=off`. Counters: `/ferrite blend report`.
+- **More chunks in work per player, on by default.** Vanilla keeps 4
+  chunks in generation at a time for player view; Ferrite keeps 16.
+  The chunks are the same, only more of them are in progress at once.
+  Flying into new terrain produced about 60% more chunks per second on
+  a 24-core desktop and 18% more on a 4-core server. Vanilla value:
+  `-Dferrite.ticketThrottle=0`.
 - **Terrain fill kernels, off by default.** Three pieces of the 26.3
   terrain fill with the same float results as vanilla: the noise
   layers (`/ferrite noise kernel on`), structure terrain blending

@@ -23,14 +23,14 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.storage.IOWorker;
 import net.minecraft.world.level.chunk.storage.RegionFileStorage;
 
-// The blending scan of a region's 1024 slots as 32 row tasks on the IO thread, not 1024 joined ones; default off.
+// The blending scan of a region's 1024 slots as 32 row tasks on the IO thread, not 1024 joined ones; auto by default.
 public final class BlendScan {
 
 	private BlendScan() {}
 
 	// Set by FerriteMixinPlugin when another mod mixes into IOWorker; auto then stays off. Fabric API mixes into its neighbours.
 	private static final String YIELD = System.getProperty("ferrite.blendscan.yield");
-	private static final String MODE = System.getProperty("ferrite.blendscan", "off");
+	private static final String MODE = System.getProperty("ferrite.blendscan", "auto");
 
 	public static volatile boolean enabled = "on".equals(MODE) || ("auto".equals(MODE) && YIELD == null);
 
