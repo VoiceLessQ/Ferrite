@@ -39,10 +39,17 @@ public record PregenSnapshot(
 		p.setProperty("side", Integer.toString(iteratorState.side()));
 		p.setProperty("sidePos", Integer.toString(iteratorState.sidePos()));
 		p.setProperty("emitted", Integer.toString(iteratorState.emitted()));
+		p.setProperty("order", iteratorState.order().name());
 		Files.createDirectories(file.getParent());
 		try (OutputStream out = Files.newOutputStream(file)) {
 			p.store(out, "Ferrite pre-gen checkpoint -- safe to delete to start fresh");
 		}
+	}
+
+	// Snapshots written before the order was stored are ring runs.
+	private static ChunkOrder orderOf(String name) {
+		ChunkOrder order = name == null ? null : ChunkOrder.parse(name);
+		return order == null ? ChunkOrder.RING : order;
 	}
 
 	public static Optional<PregenSnapshot> readFrom(Path file) {
@@ -60,7 +67,8 @@ public record PregenSnapshot(
 					Integer.parseInt(p.getProperty("currentRing")),
 					Integer.parseInt(p.getProperty("side")),
 					Integer.parseInt(p.getProperty("sidePos")),
-					Integer.parseInt(p.getProperty("emitted")));
+					Integer.parseInt(p.getProperty("emitted")),
+					orderOf(p.getProperty("order")));
 			return Optional.of(new PregenSnapshot(
 					name,
 					Integer.parseInt(p.getProperty("centerX")),

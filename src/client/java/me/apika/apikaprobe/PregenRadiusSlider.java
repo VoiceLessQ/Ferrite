@@ -30,7 +30,11 @@ public final class PregenRadiusSlider extends AbstractSliderButton {
 
 	@Override
 	protected void updateMessage() {
-		this.setMessage(Component.literal("Radius: " + currentRadius() + " chunks"));
+		int r = currentRadius();
+		long chunks = (2L * r + 1) * (2L * r + 1);
+		// About 10 KB a chunk on disk, measured on a 90,601-chunk overworld area.
+		this.setMessage(Component.literal(String.format("Radius: %d chunks (%,d blocks wide, about %,d MB)",
+				r, (2L * r + 1) * 16, Math.max(1L, chunks * 10 / 1024))));
 	}
 
 	@Override

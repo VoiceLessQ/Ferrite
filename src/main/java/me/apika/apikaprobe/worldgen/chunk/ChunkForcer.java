@@ -52,6 +52,8 @@ public final class ChunkForcer {
 	static volatile boolean autoActive = false;
 
 	private static TicketType ticketType;
+	// Pre-gen tickets lapse as soon as the chunk is done, so a paused run unloads at once.
+	private static TicketType pregenTicketType;
 
 	/** Tracks chunks we've submitted that haven't completed yet. */
 	private static final ConcurrentHashMap<Long, Boolean> inflight = new ConcurrentHashMap<>();
@@ -70,6 +72,10 @@ public final class ChunkForcer {
 				BuiltInRegistries.TICKET_TYPE,
 				Identifier.fromNamespaceAndPath(Ferrite.MOD_ID, "chunkforce"),
 				new TicketType(80L, TicketType.FLAG_LOADING));
+		pregenTicketType = Registry.register(
+				BuiltInRegistries.TICKET_TYPE,
+				Identifier.fromNamespaceAndPath(Ferrite.MOD_ID, "pregen"),
+				new TicketType(1L, TicketType.FLAG_LOADING));
 	}
 
 	/** On-demand single-chunk path. /ferrite chunkforce uses this.
@@ -109,14 +115,14 @@ public final class ChunkForcer {
 	 *  reaches FULL status, or fails on registration miss / submit throw.
 	 *  Caller must already be on server thread. */
 	public static CompletableFuture<Void> submitAsync(ServerLevel world, int cx, int cz) {
-		if (ticketType == null) {
+		if (pregenTicketType == null) {
 			return CompletableFuture.failedFuture(
 					new IllegalStateException("ChunkForcer.register() not called"));
 		}
 		ChunkPos pos = new ChunkPos(cx, cz);
 		try {
 			return world.getChunkSource()
-					.addTicketAndLoadWithRadius(ticketType, pos, 0)
+					.addTicketAndLoadWithRadius(pregenTicketType, pos, 0)
 					.thenAccept(ignored -> ChunkPrewarmer.evict(cx, cz));
 		} catch (Throwable t) {
 			return CompletableFuture.failedFuture(t);

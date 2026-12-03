@@ -24,7 +24,7 @@ public final class PregenWorldOptions {
 	private PregenWorldOptions() {}
 
 	public static final int RADIUS_MIN = 5;
-	public static final int RADIUS_MAX = 50;
+	public static final int RADIUS_MAX = 250;
 	public static final int RADIUS_DEFAULT = 10;
 
 	private static volatile boolean uiEnabled = false;

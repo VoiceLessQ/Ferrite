@@ -35,6 +35,21 @@ marks pre-release research builds.
   `-Dferrite.beardwalk=off`, `-Dferrite.cellfill=off`.
 
 ### Changed
+- **Pregeneration for large areas.** The radius at world creation now
+  goes to 250 chunks (was 50) and the slider shows the width in blocks
+  and the expected size on disk; `/ferrite pregen` takes up to 500.
+  While a pregeneration runs flat out, vanilla keeps every generated
+  chunk in memory until the run stops, so a radius of 150 ran a 3 GB
+  heap out of memory near 29,700 chunks. The run now pauses when too
+  many chunks are loaded or queued for the disk and waits for them to
+  save, and areas over radius 40 are filled in 32-chunk squares from
+  the centre outward so the pauses stay short. Radius 150 (90,601
+  chunks) finished in about 6.3 minutes on a 24-core desktop with a
+  3 GB heap, about 80 s of it in pauses. On a 4-core server with a
+  2 GB heap and a player online, radius 60 took 5.8 minutes, or 10.9
+  with `sync-chunk-writes=true`, where the disk sets the pace. A cancelled or interrupted run resumes in the same order.
+  Loaded-chunk budget: `-Dferrite.pregen.loaded`. Order:
+  `/ferrite pregen order auto|ring|block`.
 - **Features turn themselves off on a mismatch.** When an oracle finds
   a difference from vanilla, the entity query filter, collider skip,
   ore kernel or surface rule compiler switches off until restart and

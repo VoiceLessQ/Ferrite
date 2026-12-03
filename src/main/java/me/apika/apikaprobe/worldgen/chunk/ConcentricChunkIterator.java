@@ -20,6 +20,7 @@ public final class ConcentricChunkIterator implements Iterator<ChunkPos> {
 	private final int radius;
 	private final int total;
 	private final int[] flat;
+	private final ChunkOrder order;
 
 	private int currentRing = 0;
 	private int side = 0;     // 0=top, 1=right, 2=bottom, 3=left
@@ -30,7 +31,7 @@ public final class ConcentricChunkIterator implements Iterator<ChunkPos> {
 		this(centerX, centerZ, radius, ChunkOrder.RING);
 	}
 
-	// Non-RING orders are index-driven and not resumable; only the manual command uses them.
+	// Non-RING orders walk a flat list and resume by index.
 	public ConcentricChunkIterator(int centerX, int centerZ, int radius, ChunkOrder order) {
 		if (radius < 0) throw new IllegalArgumentException("radius must be >= 0");
 		this.centerX = centerX;
@@ -38,15 +39,17 @@ public final class ConcentricChunkIterator implements Iterator<ChunkPos> {
 		this.radius = radius;
 		final int diameter = 2 * radius + 1;
 		this.total = diameter * diameter;
+		this.order = order;
 		this.flat = order == ChunkOrder.RING ? null : order.sequence(centerX, centerZ, radius);
 	}
 
 	public ConcentricChunkIterator(int centerX, int centerZ, int radius, State state) {
-		this(centerX, centerZ, radius);
+		this(centerX, centerZ, radius, state.order());
 		this.currentRing = state.currentRing();
 		this.side = state.side();
 		this.sidePos = state.sidePos();
-		this.emitted = state.emitted();
+		// A flat order steps back past what was in flight at the last checkpoint; done chunks are skipped on resubmit.
+		this.emitted = flat == null ? state.emitted() : Math.max(0, state.emitted() - RESUME_REWIND);
 	}
 
 	public int totalChunks() {
@@ -54,12 +57,14 @@ public final class ConcentricChunkIterator implements Iterator<ChunkPos> {
 	}
 
 	public State snapshot() {
-		return new State(currentRing, side, sidePos, emitted);
+		return new State(currentRing, side, sidePos, emitted, order);
 	}
+
+	private static final int RESUME_REWIND = 1200;
 
 	/** Iterator position snapshot suitable for resume. The four fields
 	 *  fully describe where {@link #next()} will pick up. */
-	public record State(int currentRing, int side, int sidePos, int emitted) {}
+	public record State(int currentRing, int side, int sidePos, int emitted, ChunkOrder order) {}
 
 	@Override
 	public boolean hasNext() {

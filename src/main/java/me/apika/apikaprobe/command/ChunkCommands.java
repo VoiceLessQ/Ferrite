@@ -168,8 +168,9 @@ final class ChunkCommands {
 			}
 		};
 
-		CompletableFuture<Void> f = PregenDriver.runOrdered(world, cx, cz, radius,
-				PregenDriver.order, listener);
+		me.apika.apikaprobe.worldgen.chunk.ChunkOrder order = PregenDriver.order != null ? PregenDriver.order
+				: me.apika.apikaprobe.worldgen.chunk.ChunkOrder.forRadius(radius);
+		CompletableFuture<Void> f = PregenDriver.runOrdered(world, cx, cz, radius, order, listener);
 		if (f.isCompletedExceptionally()) {
 			sendFeedback(ctx, "[pregen] another pre-gen is already running -- /ferrite pregen cancel first", false);
 			return 0;
@@ -177,7 +178,7 @@ final class ChunkCommands {
 		int total = (2 * radius + 1) * (2 * radius + 1);
 		String msg = String.format(
 				"[pregen] started @ chunk (%d, %d) radius=%d (%d chunks) order=%s -- watch [ferrite-pregen] in latest.log",
-				cx, cz, radius, total, PregenDriver.order.name().toLowerCase());
+				cx, cz, radius, total, order.name().toLowerCase());
 		sendFeedback(ctx, msg, true);
 		Ferrite.LOGGER.info(msg);
 		return Command.SINGLE_SUCCESS;
@@ -203,12 +204,12 @@ final class ChunkCommands {
 		String name = StringArgumentType.getString(ctx, "order");
 		me.apika.apikaprobe.worldgen.chunk.ChunkOrder o =
 				me.apika.apikaprobe.worldgen.chunk.ChunkOrder.parse(name);
-		if (o == null) {
-			sendFeedback(ctx, "[pregen] unknown order '" + name + "', use ring, scan or diag", false);
+		if (o == null && !name.equalsIgnoreCase("auto")) {
+			sendFeedback(ctx, "[pregen] unknown order '" + name + "', use auto, ring, block, scan or diag", false);
 			return 0;
 		}
 		PregenDriver.order = o;
-		sendFeedback(ctx, "[pregen] request order set to " + o.name().toLowerCase()
+		sendFeedback(ctx, "[pregen] request order set to " + name.toLowerCase()
 				+ " (applies to the next /ferrite pregen run)", false);
 		return 1;
 	}
@@ -218,9 +219,12 @@ final class ChunkCommands {
 		if (d == null) {
 			sendFeedback(ctx, "[pregen] idle", false);
 		} else {
-			String msg = String.format("[pregen] %d/%d (%.1f/s, %d skipped)%s",
+			String msg = String.format("[pregen] %d/%d (%.1f/s, %d skipped, %d unload pauses %.1f s, %d loaded, %d held)%s",
 					d.doneCount(), d.totalCount(), d.chunksPerSecond(),
-					d.skippedCount(), d.isCancelled() ? " [cancelling]" : "");
+					d.skippedCount(), d.drainCount(), d.drainSeconds(),
+					ctx.getSource().getServer().overworld().getChunkSource().chunkMap.size(),
+					PregenDriver.heldChunks(ctx.getSource().getServer().overworld()),
+					d.isCancelled() ? " [cancelling]" : "");
 			sendFeedback(ctx, msg, false);
 		}
 		return Command.SINGLE_SUCCESS;

@@ -36,8 +36,15 @@ public final class PregenDriver {
 	public static volatile int maxInflight =
 			Integer.getInteger("ferrite.pregen.inflight", 200);
 	public static final int CHECKPOINT_INTERVAL = 100;
-	// Applies to the next manual run only; lifecycle and resume stay RING.
-	public static volatile ChunkOrder order = ChunkOrder.RING;
+	// Vanilla unloads nothing while generation stays saturated, so past this many chunks held in memory
+	// (loaded, unloading or queued for the disk) the run pauses until they are saved. Default: half the heap at about 250 KB a chunk.
+	public static volatile int loadedBudget = Integer.getInteger("ferrite.pregen.loaded",
+			(int) Math.max(2000L, Math.min(50000L, Runtime.getRuntime().maxMemory() / 2 / 250_000L)));
+	private static final long LOADED_STALL_NANOS = 5_000_000_000L;
+	private static final long UNSAVED_STALL_NANOS = 60_000_000_000L;
+	private static final long DISK_HINT_NANOS = 30_000_000_000L;
+	// Manual override for the next /ferrite pregen run; null picks by radius.
+	public static volatile ChunkOrder order = null;
 
 	private static final AtomicReference<PregenDriver> ACTIVE = new AtomicReference<>();
 
@@ -58,6 +65,8 @@ public final class PregenDriver {
 	private final AtomicInteger skipped = new AtomicInteger();
 	private final CompletableFuture<Void> completion = new CompletableFuture<>();
 	private volatile boolean cancelled = false;
+	private volatile int drains;
+	private volatile long drainNanos;
 
 	private PregenDriver(ServerLevel world, int centerX, int centerZ, int radius,
 			ConcentricChunkIterator iterator, PregenProgressListener progress,
@@ -89,7 +98,7 @@ public final class PregenDriver {
 
 	public static CompletableFuture<Void> run(ServerLevel world, int centerX, int centerZ,
 			int radius, PregenProgressListener progress, PregenCheckpointer checkpointer) {
-		ConcentricChunkIterator iter = new ConcentricChunkIterator(centerX, centerZ, radius);
+		ConcentricChunkIterator iter = new ConcentricChunkIterator(centerX, centerZ, radius, ChunkOrder.forRadius(radius));
 		return start(new PregenDriver(world, centerX, centerZ, radius, iter, progress, checkpointer));
 	}
 
@@ -129,10 +138,81 @@ public final class PregenDriver {
 	public int totalCount() { return total; }
 	public double chunksPerSecond() { return rate.chunksPerSecond(); }
 	public boolean isCancelled() { return cancelled; }
+	public int drainCount() { return drains; }
+	public double drainSeconds() { return drainNanos / 1e9; }
+
+	// Chunks of this world that have left the loaded set but still sit in memory until the disk has them.
+	public static int unsavedChunks(ServerLevel world) {
+		net.minecraft.server.level.ChunkMap map = world.getChunkSource().chunkMap;
+		// Racy size reads from another thread; the count only steers the pause.
+		return ((me.apika.apikaprobe.mixin.ChunkMapPendingUnloadsAccessor) map).ferrite$pendingUnloads().size()
+				+ ((me.apika.apikaprobe.mixin.IOWorkerPendingWritesAccessor) ((me.apika.apikaprobe.mixin.SimpleRegionStorageAccessor) map).ferrite$worker())
+						.ferrite$pendingWrites().size();
+	}
+
+	public static int heldChunks(ServerLevel world) {
+		return world.getChunkSource().chunkMap.size() + unsavedChunks(world);
+	}
+
+	// Lets in-flight chunks finish, waits for the disk queue, and for loaded chunks while they keep dropping.
+	// Returns the loaded level to count from next.
+	private int drain(int settled) {
+		long start = System.nanoTime();
+		inflight.acquireUninterruptibly(inflightCap);
+		try {
+			int quarter = loadedBudget / 4;
+			int bestLoaded = Integer.MAX_VALUE;
+			int bestUnsaved = Integer.MAX_VALUE;
+			long loadedProgress = start;
+			long unsavedProgress = start;
+			boolean hinted = false;
+			while (!cancelled) {
+				int loaded = world.getChunkSource().chunkMap.size();
+				int unsaved = unsavedChunks(world);
+				long now = System.nanoTime();
+				if (loaded < bestLoaded) {
+					bestLoaded = loaded;
+					loadedProgress = now;
+				}
+				if (unsaved < bestUnsaved) {
+					bestUnsaved = unsaved;
+					unsavedProgress = now;
+				}
+				// Loaded chunks that stop dropping belong to players or other tickets.
+				boolean loadedDone = loaded <= settled + quarter || now - loadedProgress > LOADED_STALL_NANOS;
+				if (loadedDone && unsaved <= quarter) {
+					return Math.max(settled, loaded - quarter);
+				}
+				if (loadedDone && now - unsavedProgress > UNSAVED_STALL_NANOS) {
+					me.apika.apikaprobe.bridge.Ferrite.LOGGER.warn("[pregen] {} chunks wait for the disk and none was saved for {} s, continuing",
+							unsaved, UNSAVED_STALL_NANOS / 1_000_000_000L);
+					return Math.max(settled, loaded - quarter);
+				}
+				if (loadedDone && !hinted && now - start > DISK_HINT_NANOS) {
+					hinted = true;
+					me.apika.apikaprobe.bridge.Ferrite.LOGGER.info("[pregen] waiting for the disk, {} chunks queued{}", unsaved,
+							world.getServer().forceSynchronousWrites() ? " (sync-chunk-writes=true: every chunk write waits for the disk)" : "");
+				}
+				try {
+					Thread.sleep(50L);
+				} catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+					break;
+				}
+			}
+			return settled;
+		} finally {
+			inflight.release(inflightCap);
+			drains++;
+			drainNanos += System.nanoTime() - start;
+		}
+	}
 
 	private void loop() {
 		try {
 			int sinceLastCheckpoint = 0;
+			int sinceLoadCheck = 0;
+			int settled = world.getChunkSource().chunkMap.size();
 			while (iterator.hasNext() && !cancelled) {
 				final ChunkPos pos = iterator.next();
 				inflight.acquireUninterruptibly();
@@ -157,6 +237,10 @@ public final class PregenDriver {
 							rate.record(n);
 							progress.onProgress(n, total, rate.chunksPerSecond());
 						});
+				if (++sinceLoadCheck >= 64) {
+					sinceLoadCheck = 0;
+					if (heldChunks(world) - settled > loadedBudget) settled = drain(settled);
+				}
 				if (++sinceLastCheckpoint >= CHECKPOINT_INTERVAL) {
 					sinceLastCheckpoint = 0;
 					if (checkpointer != null) {
