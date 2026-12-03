@@ -33,6 +33,21 @@ marks pre-release research builds.
   `/ferrite noise kernel off`, `/ferrite beard off`,
   `/ferrite cellfill off`, or `-Dferrite.noisekernel=off`,
   `-Dferrite.beardwalk=off`, `-Dferrite.cellfill=off`.
+- **Atomic save for world data, opt-in.** Vanilla writes the files
+  under `data/` (`world_gen_settings.dat`, `world_border.dat` and the
+  rest) in place: it empties the file, then fills it. If the game is
+  killed in between, the file is 10 bytes long. An empty
+  `world_gen_settings.dat` stops the world from loading, even in Safe
+  Mode; an empty `world_border.dat` resets the border. With
+  `-Dferrite.atomicSave=on` each file is written to a temp file and
+  renamed over the old one, the way vanilla already treats
+  `level.dat`. Kill test on a hard disk, opening a 185 MB world and
+  killing the game 0.2 to 1.6 s after the server starts: plain vanilla
+  lost a border file in 3 of 12 kills, the queued save below lost
+  `world_gen_settings.dat` in 7 of 8, and with atomic save on 23 of 23
+  kills left every data file whole. The queued save switches it on by
+  itself. If a rename fails, it goes back to the vanilla write for the
+  session and logs a warning. Off by default.
 - **Queued save at world open, opt-in.** When a singleplayer world
   opens, vanilla saves everything and waits until the disk confirms
   it. With `-Dferrite.openSave=queued` the same save is handed to the

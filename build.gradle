@@ -146,6 +146,9 @@ loom {
 			if (project.hasProperty("ferrite.opentest")) {
 				vmArg "-Dferrite.opentest=${project.property('ferrite.opentest')}"
 			}
+			if (project.hasProperty("ferrite.atomicSave")) {
+				vmArg "-Dferrite.atomicSave=${project.property('ferrite.atomicSave')}"
+			}
 			if (project.hasProperty("ferrite.openSave")) {
 				vmArg "-Dferrite.openSave=${project.property('ferrite.openSave')}"
 			}

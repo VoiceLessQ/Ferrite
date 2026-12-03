@@ -71,6 +71,7 @@
 		"IOWorkerPendingStoreAccessor",
 		"IOWorkerPendingWritesAccessor",
 		"SimpleRegionStorageAccessor",
+		"SavedDataStorageAtomicMixin",
 		"ChunkMapPendingUnloadsAccessor",
 		"DensityVolumeTimingMixin",
 		"PerlinVolumeTimingMixin",
