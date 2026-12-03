@@ -33,8 +33,19 @@ marks pre-release research builds.
   `/ferrite noise kernel off`, `/ferrite beard off`,
   `/ferrite cellfill off`, or `-Dferrite.noisekernel=off`,
   `-Dferrite.beardwalk=off`, `-Dferrite.cellfill=off`.
+- **Queued save at world open, opt-in.** When a singleplayer world
+  opens, vanilla saves everything and waits until the disk confirms
+  it. With `-Dferrite.openSave=queued` the same save is handed to the
+  background writers like an autosave and the game goes on. On a
+  spinning hard disk, creating a world took 3.6 to 4.4 s against 5.7
+  to 6.9 s (three runs each); with the saves folder in memory vanilla
+  takes 2.3 s, so an SSD has little to gain. Off by default.
 
 ### Changed
+- **Faster world load.** Ferrite reads the 7,594 biome entries of the
+  overworld when a world loads. That step used a slow lookup per entry
+  and held the server thread for 307 to 521 ms; it now takes 117 to
+  143 ms with the same data (checksum compared, two boots each).
 - **Pregeneration for large areas.** The radius at world creation now
   goes to 250 chunks (was 50) and the slider shows the width in blocks
   and the expected size on disk; `/ferrite pregen` takes up to 500.

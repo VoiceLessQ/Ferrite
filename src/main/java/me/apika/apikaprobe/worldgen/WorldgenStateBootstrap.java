@@ -19,6 +19,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.biome.Climate;
 import net.minecraft.world.level.levelgen.synth.NormalNoise;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
@@ -90,6 +91,7 @@ public final class WorldgenStateBootstrap {
 		if (!RustBridge.NATIVE_AVAILABLE) {
 			return;
 		}
+		long bootStart = System.nanoTime();
 		long seed = world.getSeed();
 		capturedWorldSeed = seed;
 		if (!RustBridge.initWorldgenState(seed)) {
@@ -160,8 +162,8 @@ public final class WorldgenStateBootstrap {
 			return;
 		}
 		Ferrite.LOGGER.info(
-				"[worldgen-init] Rust worldgen state ready — seed={}, noises registered={}, biomes={}, dfs={}, failed={}",
-				seed, registered, biomeCount, dfCount, failed);
+				"[worldgen-init] Rust worldgen state ready: seed={}, noises registered={}, biomes={}, dfs={}, failed={}, {} ms",
+				seed, registered, biomeCount, dfCount, failed, (System.nanoTime() - bootStart) / 1_000_000L);
 
 		// Climate sampler capture — must run AFTER finalize so
 		// WorldgenParity.findOverworldNoiseConfig can match against
@@ -559,12 +561,12 @@ public final class WorldgenStateBootstrap {
 					new net.minecraft.core.Holder<?>[n];
 
 			for (int i = 0; i < n; i++) {
-				Object pair = entries.get(i);
-				// com.mojang.datafixers.util.Pair has getFirst() / getSecond().
-				Method getFirst = pair.getClass().getMethod("getFirst");
-				Method getSecond = pair.getClass().getMethod("getSecond");
-				Object paramPoint = getFirst.invoke(pair);
-				Object biomeHolder = getSecond.invoke(pair);
+				if (!(entries.get(i) instanceof com.mojang.datafixers.util.Pair<?, ?> pair)
+						|| !(pair.getFirst() instanceof Climate.ParameterPoint paramPoint)) {
+					Ferrite.LOGGER.warn("[worldgen-init] biome entry {} is not a (ParameterPoint, biome) pair", i);
+					return 0;
+				}
+				Object biomeHolder = pair.getSecond();
 
 				String biomeName = resolveBiomeIdentifier(biomeHolder);
 				biomeNames.add(biomeName);
@@ -791,31 +793,19 @@ public final class WorldgenStateBootstrap {
 	 * buffer at the given index. Reflects out the 6 {@code Parameter}
 	 * components + offset, reading {@code min/max} as longs.
 	 */
-	private static void packParameterPoint(ByteBuffer buf, int idx, Object paramPoint, int biomeId)
-			throws ReflectiveOperationException {
+	private static void packParameterPoint(ByteBuffer buf, int idx, Climate.ParameterPoint point, int biomeId) {
 		int base = idx * 112;
 		// i32 biome_id at offset 0; 4 bytes pad at 4; 13 i64s start at 8.
 		buf.putInt(base, biomeId);
-
-		// Six Parameter components by yarn record-accessor names. Yarn 1.21
-		// names match mojmap for record components.
-		String[] names = {"temperature", "humidity", "continentalness", "erosion", "depth", "weirdness"};
-		long off = 8;
-		for (String n : names) {
-			Method getter = paramPoint.getClass().getMethod(n);
-			Object param = getter.invoke(paramPoint);
-			Method minM = param.getClass().getMethod("min");
-			Method maxM = param.getClass().getMethod("max");
-			long min = (Long) minM.invoke(param);
-			long max = (Long) maxM.invoke(param);
-			buf.putLong(base + (int) off, min);
-			buf.putLong(base + (int) off + 8, max);
+		Climate.Parameter[] params = {point.temperature(), point.humidity(), point.continentalness(),
+				point.erosion(), point.depth(), point.weirdness()};
+		int off = base + 8;
+		for (Climate.Parameter param : params) {
+			buf.putLong(off, param.min());
+			buf.putLong(off + 8, param.max());
 			off += 16;
 		}
-		// offset() — last component, also a long.
-		Method offsetM = paramPoint.getClass().getMethod("offset");
-		long offsetVal = (Long) offsetM.invoke(paramPoint);
-		buf.putLong(base + (int) off, offsetVal);
+		buf.putLong(off, point.offset());
 	}
 
 	/**
@@ -823,29 +813,8 @@ public final class WorldgenStateBootstrap {
 	 * the same chain used in {@code SurfaceValidator.fastReadBiomeName}.
 	 */
 	private static String resolveBiomeIdentifier(Object biomeHolder) {
-		try {
-			// 26.1.2: Holder.unwrapKey + ResourceKey.identifier.  Older yarn:
-			// getKey + getValue.  Try mojmap first.
-			Method unwrapKey = null;
-			for (String n : new String[]{"unwrapKey", "getKey"}) {
-				try { unwrapKey = biomeHolder.getClass().getMethod(n); break; }
-				catch (NoSuchMethodException ignored) {}
-			}
-			if (unwrapKey == null) return "unknown";
-			Object opt = unwrapKey.invoke(biomeHolder);
-			if (opt instanceof java.util.Optional<?> o && o.isPresent()) {
-				Object regKey = o.get();
-				Method getId = null;
-				for (String n : new String[]{"identifier", "getValue", "location"}) {
-					try { getId = regKey.getClass().getMethod(n); break; }
-					catch (NoSuchMethodException ignored) {}
-				}
-				if (getId == null) return "unknown";
-				Object id = getId.invoke(regKey);
-				return id == null ? "unknown" : id.toString();
-			}
-		} catch (ReflectiveOperationException ignored) {
-			// fall through
+		if (biomeHolder instanceof net.minecraft.core.Holder<?> holder) {
+			return holder.unwrapKey().map(key -> key.identifier().toString()).orElse("unknown");
 		}
 		return "unknown";
 	}
