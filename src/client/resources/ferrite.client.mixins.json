@@ -8,6 +8,7 @@
 		"FrameTimeMixin",
 		"MoreTabPregenMixin",
 		"CreateWorldScreenPregenMixin",
+		"CreateWorldScreenWarmupMixin",
 		"GridLayoutTabAccessor",
 		"IntegratedServerOpenSaveMixin",
 		"LevelStorageAccessOpenSaveMixin",
