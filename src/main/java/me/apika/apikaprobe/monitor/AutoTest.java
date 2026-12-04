@@ -77,6 +77,7 @@ public final class AutoTest {
 	private static long flyStartCpu;
 	private static long flyStartChunks;
 	private static final String[] stageReports = new String[ARMS];
+	private static final String[] featureReports = new String[ARMS];
 	private static final String[] threadReports = new String[ARMS];
 	private static java.util.Map<Long, Long> flyStartThreads;
 	private static String abortReason = null;
@@ -172,6 +173,7 @@ public final class AutoTest {
 				double coresBusy = (processCpuNanos() - flyStartCpu) / 1e9 / wall;
 				if (!oracleRun()) {
 					stageReports[armIndex()] = ChunkStageTiming.report();
+					if (FeatureTiming.ENABLED) featureReports[armIndex()] = FeatureTiming.report(server.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.PLACED_FEATURE), 30);
 					threadReports[armIndex()] = busiestThreads(flyStartThreads, wall);
 				}
 				Run run = new Run(oracleRun() ? "oracle" : armLabel(armIndex()), runIndex, FrameStats.end(),
@@ -231,6 +233,7 @@ public final class AutoTest {
 		player.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
 		player.teleportTo(server.overworld(), 2000.0 + (double) STRIP_SPACING * runIndex, FLY_Y, 1000.0, Set.of(), 0.0f, PITCH, false);
 		ChunkStageTiming.reset();
+		FeatureTiming.reset();
 		ChunkStageTiming.ENABLED = true;
 		ChunkArrivalMonitor.reset();
 		ChunkArrivalMonitor.ENABLED = true;
@@ -271,11 +274,13 @@ public final class AutoTest {
 		out.add(BeardRegions.report());
 		out.add(NoiseKernel.report());
 		out.add(CellFill.report());
+		out.add(me.apika.apikaprobe.worldgen.OreKernel.report());
 		for (int a = 0; a < ARMS; a++) {
 			if (stageReports[a] == null) continue;
 			out.add("");
 			out.add("stages, last " + armLabel(a) + " run:");
 			out.add(stageReports[a]);
+			if (featureReports[a] != null) out.add(featureReports[a]);
 			out.add("busiest threads, share of one core: " + threadReports[a]);
 		}
 		for (String line : out) Ferrite.LOGGER.info("[autotest] {}", line);

@@ -77,6 +77,8 @@ public final class OreKernel {
 	private static final Field NOT_RULE = field(NotRuleTest.class, "rule");
 
 	private static final LongAdder places = new LongAdder();
+	private static final LongAdder airSkips = new LongAdder();
+	public static volatile boolean airSkip = "on".equals(System.getProperty("ferrite.orekernel.airskip", "off"));
 	private static final LongAdder scanMiss = new LongAdder();
 	private static final LongAdder scanFallback = new LongAdder();
 	private static final LongAdder kernelRuns = new LongAdder();
@@ -123,6 +125,25 @@ public final class OreKernel {
 		}
 		int ncz = cz1 - cz0 + 1;
 		Heightmap[] maps = new Heightmap[(cx1 - cx0 + 1) * ncz];
+		if (airSkip) {
+			boolean air = true;
+			for (int cx = cx0; cx <= cx1; cx++) {
+				for (int cz = cz0; cz <= cz1; cz++) {
+					ChunkAccess chunk = level.getChunk(cx, cz);
+					if (chunk.getClass() != ProtoChunk.class || !chunk.hasPrimedHeightmap(SCAN_TYPE)) {
+						scanFallback.increment();
+						return -1;
+					}
+					maps[(cx - cx0) * ncz + (cz - cz0)] = chunk.getOrCreateHeightmapUnprimed(SCAN_TYPE);
+					air = air && airFrom(chunk, yStart - 1);
+				}
+			}
+			if (air) {
+				airSkips.increment();
+				scanMiss.increment();
+				return 0;
+			}
+		}
 		for (int x = xStart; x <= xStart + sizeXZ; x++) {
 			for (int z = zStart; z <= zStart + sizeXZ; z++) {
 				int slot = ((x >> 4) - cx0) * ncz + ((z >> 4) - cz0);
@@ -142,6 +163,15 @@ public final class OreKernel {
 		}
 		scanMiss.increment();
 		return 0;
+	}
+
+	// True when no section holding y or anything above it has a block.
+	private static boolean airFrom(ChunkAccess chunk, int y) {
+		LevelChunkSection[] sections = chunk.getSections();
+		for (int i = Math.max(0, chunk.getSectionIndex(y)); i < sections.length; i++) {
+			if (!sections[i].hasOnlyAir()) return false;
+		}
+		return true;
 	}
 
 	// Vanilla's probe loop from OreFeature.place.
@@ -466,9 +496,9 @@ public final class OreKernel {
 	}
 
 	public static String report() {
-		return String.format("[ferrite/ore] mode=%s oracle=1/%d place=%d scanMiss=%d scanFallback=%d kernel=%d"
+		return String.format("[ferrite/ore] mode=%s oracle=1/%d place=%d scanMiss=%d airSkips=%d scanFallback=%d kernel=%d"
 				+ " zoneFallback=%d overflow=%d reads=%d ruleCalls=%d | oracle: scan %d checks %d mismatch, doPlace %d checks %d mismatch %d skipped",
-				modeName(mode), oracleRate, places.sum(), scanMiss.sum(), scanFallback.sum(), kernelRuns.sum(),
+				modeName(mode), oracleRate, places.sum(), scanMiss.sum(), airSkips.sum(), scanFallback.sum(), kernelRuns.sum(),
 				zoneFallback.sum(), overflow.sum(), blockReads.sum(), ruleCalls.sum(), scanChecks.sum(), scanMismatch.sum(),
 				placeChecks.sum(), placeMismatch.sum(), placeSkipped.sum());
 	}
@@ -476,6 +506,7 @@ public final class OreKernel {
 	public static void reset() {
 		places.reset();
 		scanMiss.reset();
+		airSkips.reset();
 		scanFallback.reset();
 		kernelRuns.reset();
 		zoneFallback.reset();
