@@ -95,6 +95,9 @@ marks pre-release research builds.
 ### Fixed
 - **Cramming crash with parallel entity ticking (#22).** Batches run before entity ticks; above 2048 mobs, vanilla cramming runs.
 - **Entity tick monitor crash with parallel entity ticking.** Shared counters are thread-safe.
+- **Ore kernel crash when another mod tracks random-tick blocks (#24).**
+  The 1 in 64 check now works on plain block copies, and an error in it
+  turns the kernel off instead of failing the chunk.
 
 ## [0.7.5-alpha] - 2026-10-23
 

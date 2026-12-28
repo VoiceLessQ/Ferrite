@@ -69,4 +69,11 @@ class OracleFailSafeTest {
 		OreKernel.checkScan(true, false, BlockPos.ZERO);
 		assertEquals(OreKernel.OFF, OreKernel.mode);
 	}
+
+	@Test
+	void oreOracleErrorTurnsTheKernelOff() {
+		OreKernel.mode = OreKernel.FULL;
+		OreKernel.oracleFailed(new NullPointerException("planted"));
+		assertEquals(OreKernel.OFF, OreKernel.mode);
+	}
 }

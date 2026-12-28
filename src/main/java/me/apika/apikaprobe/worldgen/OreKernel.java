@@ -22,6 +22,7 @@ import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.level.chunk.ProtoChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.WorldgenRandom;
@@ -49,7 +50,7 @@ public final class OreKernel {
 
 	public static volatile int mode = parseMode(System.getProperty("ferrite.orekernel", "full"));
 
-	// 1 in N place calls rerun the vanilla scan and shadow doPlace on section copies; 0 disables.
+	// 1 in N place calls rerun the vanilla scan and shadow doPlace on block-state copies; 0 disables.
 	public static volatile int oracleRate = Integer.getInteger("ferrite.orekernel.oracle", 64);
 
 	private static final Heightmap.Types SCAN_TYPE = Heightmap.Types.OCEAN_FLOOR_WG;
@@ -288,12 +289,8 @@ public final class OreKernel {
 											tested.set(bitSetIndex);
 											orePos.set(x, y, z);
 											if (zoneAll || level.ensureCanWrite(orePos)) {
-												LevelChunkSection section = sections.get(x, y, z);
-												if (section != null) {
-													int rx = x & 15;
-													int ry = y & 15;
-													int rz = z & 15;
-													BlockState state = section.getBlockState(rx, ry, rz);
+												BlockState state = sections.read(x, y, z);
+												if (state != null) {
 													reads++;
 													for (int t = 0; t < count; t++) {
 														boolean ok;
@@ -320,7 +317,7 @@ public final class OreKernel {
 															ok = false;
 														}
 														if (ok) {
-															section.setBlockState(rx, ry, rz, ores[t], false);
+															sections.write(x, y, z, ores[t]);
 															placed++;
 															break;
 														}
@@ -347,8 +344,8 @@ public final class OreKernel {
 			int nx = x + DX[d];
 			int ny = y + DY[d];
 			int nz = z + DZ[d];
-			LevelChunkSection section = sections.get(nx, ny, nz);
-			if (section == null || section.getBlockState(nx & 15, ny & 15, nz & 15).isAir()) return true;
+			BlockState state = sections.read(nx, ny, nz);
+			if (state == null || state.isAir()) return true;
 		}
 		return false;
 	}
@@ -384,7 +381,7 @@ public final class OreKernel {
 		return true;
 	}
 
-	// Oracle, first half: the kernel on section copies with a cloned random, before vanilla writes.
+	// Oracle, first half: the kernel on block-state copies with a cloned random, before vanilla writes.
 	public static Shadow shadow(WorldGenRegion level, RandomSource random, List<BlockReplacement> targets,
 			boolean[] pure, int size, float discard, double x0, double x1, double z0, double z1, double y0, double y1,
 			int xStart, int yStart, int zStart, int sizeXZ, int sizeY) {
@@ -393,12 +390,17 @@ public final class OreKernel {
 			placeSkipped.increment();
 			return null;
 		}
-		RandomSource clone = new WorldgenRandom(new XoroshiroRandomSource(seed[0], seed[1]));
-		Sections copies = new Sections(level, true, xStart, yStart, zStart, sizeXZ, sizeY);
-		boolean placed = place(level, clone, targets, pure, size, discard, x0, x1, z0, z1, y0, y1,
-				xStart, yStart, zStart, sizeXZ, sizeY, copies);
-		copies.resolveAll();
-		return new Shadow(copies, placed, rngState(clone), xStart, yStart, zStart, sizeXZ, sizeY);
+		try {
+			RandomSource clone = new WorldgenRandom(new XoroshiroRandomSource(seed[0], seed[1]));
+			Sections copies = new Sections(level, true, xStart, yStart, zStart, sizeXZ, sizeY);
+			boolean placed = place(level, clone, targets, pure, size, discard, x0, x1, z0, z1, y0, y1,
+					xStart, yStart, zStart, sizeXZ, sizeY, copies);
+			copies.resolveAll();
+			return new Shadow(copies, placed, rngState(clone), xStart, yStart, zStart, sizeXZ, sizeY);
+		} catch (RuntimeException e) {
+			oracleFailed(e);
+			return null;
+		}
 	}
 
 	public record Shadow(Sections copies, boolean placed, long[] rngEnd,
@@ -419,7 +421,7 @@ public final class OreKernel {
 		for (int ix = 0; ix < c.nsx; ix++) {
 			for (int iz = 0; iz < c.nsz; iz++) {
 				for (int iy = 0; iy < c.nsy; iy++) {
-					LevelChunkSection copy = c.slots[(ix * c.nsz + iz) * c.nsy + iy];
+					PalettedContainer<BlockState> copy = c.copies[(ix * c.nsz + iz) * c.nsy + iy];
 					if (copy == null) continue;
 					int sx = c.sx0 + ix;
 					int sy = c.sy0 + iy;
@@ -429,7 +431,7 @@ public final class OreKernel {
 						for (int y = Math.max(sy << 4, yLo); y <= Math.min((sy << 4) + 15, yHi); y++) {
 							for (int z = Math.max(sz << 4, zLo); z <= Math.min((sz << 4) + 15, zHi); z++) {
 								BlockState want = real.getBlockState(x & 15, y & 15, z & 15);
-								BlockState got = copy.getBlockState(x & 15, y & 15, z & 15);
+								BlockState got = copy.get(x & 15, y & 15, z & 15);
 								if (want != got) {
 									diff++;
 									if (first == null) first = x + "," + y + "," + z + " vanilla=" + want + " kernel=" + got;
@@ -447,14 +449,20 @@ public final class OreKernel {
 				Ferrite.LOGGER.warn("[ferrite/ore] MISMATCH doPlace at {}: blocks={} first={} placed vanilla={} kernel={} rng {}",
 						origin, diff, first, placed, shadow.placed(), sameRng ? "same" : "differs");
 			}
-			tripOff();
+			tripOff("oracle mismatch");
 		}
 	}
 
-	private static void tripOff() {
+	private static void tripOff(String reason) {
 		if (mode == OFF) return;
 		mode = OFF;
-		me.apika.apikaprobe.bridge.FailSafe.report("ore kernel", "oracle mismatch");
+		me.apika.apikaprobe.bridge.FailSafe.report("ore kernel", reason);
+	}
+
+	// The shadow touches only copies, so vanilla can still place this vein.
+	static void oracleFailed(RuntimeException e) {
+		if (logged.incrementAndGet() <= 8) Ferrite.LOGGER.warn("[ferrite/ore] oracle failed", e);
+		tripOff("oracle error");
 	}
 
 	public static void checkScan(boolean kernel, boolean vanilla, BlockPos origin) {
@@ -464,7 +472,7 @@ public final class OreKernel {
 			if (logged.incrementAndGet() <= 8) {
 				Ferrite.LOGGER.warn("[ferrite/ore] MISMATCH scan at {}: kernel={} vanilla={}", origin, kernel, vanilla);
 			}
-			tripOff();
+			tripOff("oracle mismatch");
 		}
 	}
 
@@ -521,7 +529,7 @@ public final class OreKernel {
 		logged.set(0);
 	}
 
-	// Sections over the box plus MARGIN, acquired and released like BulkSectionAccess, or copied for the oracle.
+	// Sections over the box plus MARGIN, acquired and released like BulkSectionAccess, or block states copied for the oracle.
 	static final class Sections {
 		private final WorldGenRegion level;
 		private final boolean copy;
@@ -534,9 +542,12 @@ public final class OreKernel {
 		final int nsy;
 		final int nsz;
 		final LevelChunkSection[] slots;
+		final PalettedContainer<BlockState>[] copies;
 		private final boolean[] resolved;
 		private Long2ObjectOpenHashMap<LevelChunkSection> spill;
+		private Long2ObjectOpenHashMap<PalettedContainer<BlockState>> spillCopies;
 
+		@SuppressWarnings("unchecked")
 		Sections(WorldGenRegion level, boolean copy, int xStart, int yStart, int zStart, int sizeXZ, int sizeY) {
 			this.level = level;
 			this.copy = copy;
@@ -548,42 +559,91 @@ public final class OreKernel {
 			this.nsx = ((xStart + sizeXZ + MARGIN) >> 4) - this.sx0 + 1;
 			this.nsy = ((yStart + sizeY + MARGIN) >> 4) - this.sy0 + 1;
 			this.nsz = ((zStart + sizeXZ + MARGIN) >> 4) - this.sz0 + 1;
-			this.slots = new LevelChunkSection[this.nsx * this.nsy * this.nsz];
-			this.resolved = new boolean[this.slots.length];
+			int count = this.nsx * this.nsy * this.nsz;
+			this.slots = copy ? null : new LevelChunkSection[count];
+			this.copies = copy ? new PalettedContainer[count] : null;
+			this.resolved = new boolean[count];
 		}
 
-		LevelChunkSection get(int x, int y, int z) {
+		// Null outside the world's height.
+		BlockState read(int x, int y, int z) {
+			if (this.copy) {
+				PalettedContainer<BlockState> states = this.states(x, y, z);
+				return states == null ? null : states.get(x & 15, y & 15, z & 15);
+			}
+			LevelChunkSection section = this.section(x, y, z);
+			return section == null ? null : section.getBlockState(x & 15, y & 15, z & 15);
+		}
+
+		// Copies are bare block states: other mods hook section writes and expect their own section data.
+		void write(int x, int y, int z, BlockState state) {
+			if (this.copy) {
+				this.states(x, y, z).getAndSetUnchecked(x & 15, y & 15, z & 15, state);
+			} else {
+				this.section(x, y, z).setBlockState(x & 15, y & 15, z & 15, state, false);
+			}
+		}
+
+		// Slot of a block's section, -1 outside the slots.
+		private int slot(int x, int y, int z) {
 			int ix = (x >> 4) - this.sx0;
 			int iy = (y >> 4) - this.sy0;
 			int iz = (z >> 4) - this.sz0;
-			if (ix < 0 || ix >= this.nsx || iy < 0 || iy >= this.nsy || iz < 0 || iz >= this.nsz) {
-				return this.spilled(x >> 4, y >> 4, z >> 4);
+			if (ix < 0 || ix >= this.nsx || iy < 0 || iy >= this.nsy || iz < 0 || iz >= this.nsz) return -1;
+			return (ix * this.nsz + iz) * this.nsy + iy;
+		}
+
+		private LevelChunkSection section(int x, int y, int z) {
+			int slot = this.slot(x, y, z);
+			if (slot < 0) {
+				overflow.increment();
+				if (this.spill == null) this.spill = new Long2ObjectOpenHashMap<>();
+				long key = SectionPos.asLong(x >> 4, y >> 4, z >> 4);
+				if (this.spill.containsKey(key)) return this.spill.get(key);
+				LevelChunkSection section = this.acquire(x >> 4, y >> 4, z >> 4);
+				this.spill.put(key, section);
+				return section;
 			}
-			int slot = (ix * this.nsz + iz) * this.nsy + iy;
 			if (!this.resolved[slot]) {
-				this.slots[slot] = this.resolve(x >> 4, y >> 4, z >> 4);
+				this.slots[slot] = this.acquire(x >> 4, y >> 4, z >> 4);
 				this.resolved[slot] = true;
 			}
 			return this.slots[slot];
 		}
 
-		private LevelChunkSection spilled(int sx, int sy, int sz) {
-			overflow.increment();
-			if (this.spill == null) this.spill = new Long2ObjectOpenHashMap<>();
-			long key = SectionPos.asLong(sx, sy, sz);
-			if (this.spill.containsKey(key)) return this.spill.get(key);
-			LevelChunkSection section = this.resolve(sx, sy, sz);
-			this.spill.put(key, section);
+		private PalettedContainer<BlockState> states(int x, int y, int z) {
+			int slot = this.slot(x, y, z);
+			if (slot < 0) {
+				overflow.increment();
+				if (this.spillCopies == null) this.spillCopies = new Long2ObjectOpenHashMap<>();
+				long key = SectionPos.asLong(x >> 4, y >> 4, z >> 4);
+				if (this.spillCopies.containsKey(key)) return this.spillCopies.get(key);
+				PalettedContainer<BlockState> states = this.copyStates(x >> 4, y >> 4, z >> 4);
+				this.spillCopies.put(key, states);
+				return states;
+			}
+			if (!this.resolved[slot]) {
+				this.copies[slot] = this.copyStates(x >> 4, y >> 4, z >> 4);
+				this.resolved[slot] = true;
+			}
+			return this.copies[slot];
+		}
+
+		private LevelChunkSection real(int sx, int sy, int sz) {
+			int index = sy - this.minSectionY;
+			if (index < 0 || index >= this.sectionCount) return null;
+			return this.level.getChunk(sx, sz).getSection(index);
+		}
+
+		private LevelChunkSection acquire(int sx, int sy, int sz) {
+			LevelChunkSection section = this.real(sx, sy, sz);
+			if (section != null) section.acquire();
 			return section;
 		}
 
-		private LevelChunkSection resolve(int sx, int sy, int sz) {
-			int index = sy - this.minSectionY;
-			if (index < 0 || index >= this.sectionCount) return null;
-			LevelChunkSection section = this.level.getChunk(sx, sz).getSection(index);
-			if (this.copy) return section.copy();
-			section.acquire();
-			return section;
+		private PalettedContainer<BlockState> copyStates(int sx, int sy, int sz) {
+			LevelChunkSection section = this.real(sx, sy, sz);
+			return section == null ? null : section.getStates().copy();
 		}
 
 		// Oracle only: copy the slots the shadow never touched so vanilla's writes there still compare.
@@ -593,7 +653,7 @@ public final class OreKernel {
 					for (int iy = 0; iy < this.nsy; iy++) {
 						int slot = (ix * this.nsz + iz) * this.nsy + iy;
 						if (!this.resolved[slot]) {
-							this.slots[slot] = this.resolve(this.sx0 + ix, this.sy0 + iy, this.sz0 + iz);
+							this.copies[slot] = this.copyStates(this.sx0 + ix, this.sy0 + iy, this.sz0 + iz);
 							this.resolved[slot] = true;
 						}
 					}
