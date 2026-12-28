@@ -54,6 +54,7 @@ public final class PregenLifecycle {
 
 	public static void register() {
 		ServerLifecycleEvents.SERVER_STARTED.register(PregenLifecycle::onServerStarted);
+		ServerLifecycleEvents.SERVER_STOPPING.register(server -> PregenDriver.stopForShutdown());
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
 			ServerBossEvent bar = activeBossBar;
 			if (bar != null) {

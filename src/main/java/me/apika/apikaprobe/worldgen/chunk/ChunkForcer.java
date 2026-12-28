@@ -127,8 +127,14 @@ public final class ChunkForcer {
 				.thenRun(() -> ChunkPrewarmer.evict(cx, cz));
 	}
 
+	// A stopped server runs its tasks on the calling thread, so an executor hop alone does not prove the thread.
+	private static boolean canRequest(ServerLevel world) {
+		return world.getServer().isRunning() && world.getServer().isSameThread();
+	}
+
 	// Another mod can expire the short ticket mid-generation; ask again with the longer one.
 	private static CompletableFuture<Void> request(ServerLevel world, ChunkPos pos, TicketType type, int retriesLeft) {
+		if (!canRequest(world)) return CompletableFuture.failedFuture(new IllegalStateException("server is stopping"));
 		try {
 			return world.getChunkSource()
 					.addTicketAndLoadWithRadius(type, pos, 0)
@@ -157,6 +163,7 @@ public final class ChunkForcer {
 	 *  generation was submitted, false if skipped as already generated.
 	 *  Caller must already be on server thread. */
 	public static CompletableFuture<Boolean> submitIfMissingAsync(ServerLevel world, int cx, int cz) {
+		if (!canRequest(world)) return CompletableFuture.failedFuture(new IllegalStateException("server is stopping"));
 		if (world.getChunkSource().getChunkNow(cx, cz) != null) {
 			return CompletableFuture.completedFuture(false);
 		}

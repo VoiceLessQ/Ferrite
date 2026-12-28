@@ -103,6 +103,12 @@ marks pre-release research builds.
   turns the kernel off instead of failing the chunk.
 - **Pregeneration could stop without a message.** An error that ends a
   run is now logged with its cause and how many chunks were done.
+- **Stopping the server during a pregeneration.** The stop could fail
+  with an exception and hang. The run now ends first and keeps its
+  resume point.
+- **Resumed pregeneration could skip chunks.** At radius 40 and under,
+  up to 200 chunks that were in progress at the stop were never
+  finished, though the run said complete.
 
 ## [0.7.5-alpha] - 2026-10-23
 

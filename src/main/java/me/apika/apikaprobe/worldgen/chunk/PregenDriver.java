@@ -43,6 +43,7 @@ public final class PregenDriver {
 	private static final long LOADED_STALL_NANOS = 5_000_000_000L;
 	private static final long UNSAVED_STALL_NANOS = 60_000_000_000L;
 	private static final long DISK_HINT_NANOS = 30_000_000_000L;
+	private static final long STOP_WAIT_MILLIS = 3_000L;
 	// Manual override for the next /ferrite pregen run; null picks by radius.
 	public static volatile ChunkOrder order = null;
 
@@ -66,6 +67,8 @@ public final class PregenDriver {
 	private final AtomicInteger failed = new AtomicInteger();
 	private final CompletableFuture<Void> completion = new CompletableFuture<>();
 	private volatile boolean cancelled = false;
+	private volatile boolean stopping = false;
+	private volatile Thread thread;
 	private volatile int drains;
 	private volatile long drainNanos;
 
@@ -119,8 +122,48 @@ public final class PregenDriver {
 		}
 		Thread t = new Thread(driver::loop, "ferrite-pregen-driver");
 		t.setDaemon(true);
+		driver.thread = t;
 		t.start();
 		return driver.completion;
+	}
+
+	// Server stop: ends the run and gives it a moment to write its resume point before the world is saved.
+	public static void stopForShutdown() {
+		PregenDriver d = ACTIVE.get();
+		if (d == null) return;
+		d.stopping = true;
+		d.cancelled = true;
+		try {
+			d.thread.join(STOP_WAIT_MILLIS);
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+		}
+	}
+
+	// The running flag drops before SERVER_STOPPING fires, and requests already fail in between.
+	private boolean serverStopping() {
+		if (!stopping && !world.getServer().isRunning()) {
+			cancelled = true;
+			stopping = true;
+		}
+		return stopping;
+	}
+
+	// False when the server stops: requests still open may never complete then, and resume redoes them.
+	private boolean awaitSlots(int n) {
+		boolean interrupted = false;
+		try {
+			while (!serverStopping()) {
+				try {
+					if (inflight.tryAcquire(n, 100L, java.util.concurrent.TimeUnit.MILLISECONDS)) return true;
+				} catch (InterruptedException e) {
+					interrupted = true;
+				}
+			}
+			return false;
+		} finally {
+			if (interrupted) Thread.currentThread().interrupt();
+		}
 	}
 
 	public static boolean cancelActive() {
@@ -161,7 +204,7 @@ public final class PregenDriver {
 	// Returns the loaded level to count from next.
 	private int drain(int settled) {
 		long start = System.nanoTime();
-		inflight.acquireUninterruptibly(inflightCap);
+		if (!awaitSlots(inflightCap)) return settled;
 		try {
 			int quarter = loadedBudget / 4;
 			int bestLoaded = Integer.MAX_VALUE;
@@ -219,7 +262,7 @@ public final class PregenDriver {
 			long retriesBefore = ChunkForcer.pregenRetryCount();
 			while (iterator.hasNext() && !cancelled) {
 				final ChunkPos pos = iterator.next();
-				inflight.acquireUninterruptibly();
+				if (!awaitSlots(1)) break;
 				if (cancelled) {
 					inflight.release();
 					break;
@@ -229,6 +272,10 @@ public final class PregenDriver {
 								world.getServer())
 						.thenCompose(f -> f)
 						.whenComplete((generated, err) -> {
+							if (serverStopping()) {
+								inflight.release();
+								return;
+							}
 							if (err != null) {
 								if (failed.incrementAndGet() <= 8) {
 									me.apika.apikaprobe.bridge.Ferrite.LOGGER.warn(
@@ -254,7 +301,7 @@ public final class PregenDriver {
 					}
 				}
 			}
-			inflight.acquireUninterruptibly(inflightCap);
+			awaitSlots(inflightCap);
 			long retries = ChunkForcer.pregenRetryCount() - retriesBefore;
 			if (failed.get() > 0) {
 				me.apika.apikaprobe.bridge.Ferrite.LOGGER.warn(
