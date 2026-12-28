@@ -253,6 +253,7 @@ public final class OreKernel {
 		int rows = sizeY + 1;
 		BlockState[] memoState = new BlockState[count * rows * 2];
 		boolean[] memoOk = new boolean[count * rows * 2];
+		boolean shadow = sections.copy;
 		int minY = level.getMinY();
 		int maxY = level.getMaxY();
 		WorldGenRegionAccessor region = (WorldGenRegionAccessor) level;
@@ -289,8 +290,13 @@ public final class OreKernel {
 											tested.set(bitSetIndex);
 											orePos.set(x, y, z);
 											if (zoneAll || level.ensureCanWrite(orePos)) {
-												BlockState state = sections.read(x, y, z);
-												if (state != null) {
+												LevelChunkSection section = sections.get(x, y, z);
+												if (section != null) {
+													int rx = x & 15;
+													int ry = y & 15;
+													int rz = z & 15;
+													PalettedContainer<BlockState> copy = shadow ? sections.states(x, y, z) : null;
+													BlockState state = shadow ? copy.get(rx, ry, rz) : section.getBlockState(rx, ry, rz);
 													reads++;
 													for (int t = 0; t < count; t++) {
 														boolean ok;
@@ -317,7 +323,9 @@ public final class OreKernel {
 															ok = false;
 														}
 														if (ok) {
-															sections.write(x, y, z, ores[t]);
+															// Other mods hook section writes and expect their own section data, so the oracle writes bare states.
+															if (shadow) copy.getAndSetUnchecked(rx, ry, rz, ores[t]);
+															else section.setBlockState(rx, ry, rz, ores[t], false);
 															placed++;
 															break;
 														}
@@ -344,8 +352,11 @@ public final class OreKernel {
 			int nx = x + DX[d];
 			int ny = y + DY[d];
 			int nz = z + DZ[d];
-			BlockState state = sections.read(nx, ny, nz);
-			if (state == null || state.isAir()) return true;
+			LevelChunkSection section = sections.get(nx, ny, nz);
+			if (section == null) return true;
+			BlockState state = sections.copy ? sections.states(nx, ny, nz).get(nx & 15, ny & 15, nz & 15)
+					: section.getBlockState(nx & 15, ny & 15, nz & 15);
+			if (state.isAir()) return true;
 		}
 		return false;
 	}
@@ -560,90 +571,57 @@ public final class OreKernel {
 			this.nsy = ((yStart + sizeY + MARGIN) >> 4) - this.sy0 + 1;
 			this.nsz = ((zStart + sizeXZ + MARGIN) >> 4) - this.sz0 + 1;
 			int count = this.nsx * this.nsy * this.nsz;
-			this.slots = copy ? null : new LevelChunkSection[count];
+			this.slots = new LevelChunkSection[count];
 			this.copies = copy ? new PalettedContainer[count] : null;
 			this.resolved = new boolean[count];
 		}
 
-		// Null outside the world's height.
-		BlockState read(int x, int y, int z) {
-			if (this.copy) {
-				PalettedContainer<BlockState> states = this.states(x, y, z);
-				return states == null ? null : states.get(x & 15, y & 15, z & 15);
-			}
-			LevelChunkSection section = this.section(x, y, z);
-			return section == null ? null : section.getBlockState(x & 15, y & 15, z & 15);
-		}
-
-		// Copies are bare block states: other mods hook section writes and expect their own section data.
-		void write(int x, int y, int z, BlockState state) {
-			if (this.copy) {
-				this.states(x, y, z).getAndSetUnchecked(x & 15, y & 15, z & 15, state);
-			} else {
-				this.section(x, y, z).setBlockState(x & 15, y & 15, z & 15, state, false);
-			}
-		}
-
-		// Slot of a block's section, -1 outside the slots.
-		private int slot(int x, int y, int z) {
+		LevelChunkSection get(int x, int y, int z) {
 			int ix = (x >> 4) - this.sx0;
 			int iy = (y >> 4) - this.sy0;
 			int iz = (z >> 4) - this.sz0;
-			if (ix < 0 || ix >= this.nsx || iy < 0 || iy >= this.nsy || iz < 0 || iz >= this.nsz) return -1;
-			return (ix * this.nsz + iz) * this.nsy + iy;
-		}
-
-		private LevelChunkSection section(int x, int y, int z) {
-			int slot = this.slot(x, y, z);
-			if (slot < 0) {
-				overflow.increment();
-				if (this.spill == null) this.spill = new Long2ObjectOpenHashMap<>();
-				long key = SectionPos.asLong(x >> 4, y >> 4, z >> 4);
-				if (this.spill.containsKey(key)) return this.spill.get(key);
-				LevelChunkSection section = this.acquire(x >> 4, y >> 4, z >> 4);
-				this.spill.put(key, section);
-				return section;
+			if (ix < 0 || ix >= this.nsx || iy < 0 || iy >= this.nsy || iz < 0 || iz >= this.nsz) {
+				return this.spilled(x >> 4, y >> 4, z >> 4);
 			}
+			int slot = (ix * this.nsz + iz) * this.nsy + iy;
 			if (!this.resolved[slot]) {
-				this.slots[slot] = this.acquire(x >> 4, y >> 4, z >> 4);
+				this.slots[slot] = this.resolve(x >> 4, y >> 4, z >> 4);
 				this.resolved[slot] = true;
 			}
 			return this.slots[slot];
 		}
 
-		private PalettedContainer<BlockState> states(int x, int y, int z) {
-			int slot = this.slot(x, y, z);
-			if (slot < 0) {
-				overflow.increment();
-				if (this.spillCopies == null) this.spillCopies = new Long2ObjectOpenHashMap<>();
-				long key = SectionPos.asLong(x >> 4, y >> 4, z >> 4);
-				if (this.spillCopies.containsKey(key)) return this.spillCopies.get(key);
-				PalettedContainer<BlockState> states = this.copyStates(x >> 4, y >> 4, z >> 4);
-				this.spillCopies.put(key, states);
-				return states;
-			}
-			if (!this.resolved[slot]) {
-				this.copies[slot] = this.copyStates(x >> 4, y >> 4, z >> 4);
-				this.resolved[slot] = true;
-			}
-			return this.copies[slot];
-		}
-
-		private LevelChunkSection real(int sx, int sy, int sz) {
-			int index = sy - this.minSectionY;
-			if (index < 0 || index >= this.sectionCount) return null;
-			return this.level.getChunk(sx, sz).getSection(index);
-		}
-
-		private LevelChunkSection acquire(int sx, int sy, int sz) {
-			LevelChunkSection section = this.real(sx, sy, sz);
-			if (section != null) section.acquire();
+		private LevelChunkSection spilled(int sx, int sy, int sz) {
+			overflow.increment();
+			if (this.spill == null) this.spill = new Long2ObjectOpenHashMap<>();
+			long key = SectionPos.asLong(sx, sy, sz);
+			if (this.spill.containsKey(key)) return this.spill.get(key);
+			LevelChunkSection section = this.resolve(sx, sy, sz);
+			this.spill.put(key, section);
 			return section;
 		}
 
-		private PalettedContainer<BlockState> copyStates(int sx, int sy, int sz) {
-			LevelChunkSection section = this.real(sx, sy, sz);
-			return section == null ? null : section.getStates().copy();
+		private LevelChunkSection resolve(int sx, int sy, int sz) {
+			int index = sy - this.minSectionY;
+			if (index < 0 || index >= this.sectionCount) return null;
+			LevelChunkSection section = this.level.getChunk(sx, sz).getSection(index);
+			if (!this.copy) section.acquire();
+			return section;
+		}
+
+		// Oracle only: this section's block states as they were before vanilla placed the vein.
+		PalettedContainer<BlockState> states(int x, int y, int z) {
+			int ix = (x >> 4) - this.sx0;
+			int iy = (y >> 4) - this.sy0;
+			int iz = (z >> 4) - this.sz0;
+			if (ix < 0 || ix >= this.nsx || iy < 0 || iy >= this.nsy || iz < 0 || iz >= this.nsz) {
+				if (this.spillCopies == null) this.spillCopies = new Long2ObjectOpenHashMap<>();
+				return this.spillCopies.computeIfAbsent(SectionPos.asLong(x >> 4, y >> 4, z >> 4),
+						k -> this.get(x, y, z).getStates().copy());
+			}
+			int slot = (ix * this.nsz + iz) * this.nsy + iy;
+			if (this.copies[slot] == null) this.copies[slot] = this.get(x, y, z).getStates().copy();
+			return this.copies[slot];
 		}
 
 		// Oracle only: copy the slots the shadow never touched so vanilla's writes there still compare.
@@ -651,11 +629,10 @@ public final class OreKernel {
 			for (int ix = 0; ix < this.nsx; ix++) {
 				for (int iz = 0; iz < this.nsz; iz++) {
 					for (int iy = 0; iy < this.nsy; iy++) {
-						int slot = (ix * this.nsz + iz) * this.nsy + iy;
-						if (!this.resolved[slot]) {
-							this.copies[slot] = this.copyStates(this.sx0 + ix, this.sy0 + iy, this.sz0 + iz);
-							this.resolved[slot] = true;
-						}
+						int x = (this.sx0 + ix) << 4;
+						int y = (this.sy0 + iy) << 4;
+						int z = (this.sz0 + iz) << 4;
+						if (this.get(x, y, z) != null) this.states(x, y, z);
 					}
 				}
 			}
