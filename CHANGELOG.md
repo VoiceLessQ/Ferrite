@@ -111,8 +111,8 @@ marks pre-release research builds.
   finished, though the run said complete.
 - **Pregeneration after a crash.** Chunks that were only in memory when
   the game was killed stayed unfinished after the resume: about 1,000
-  to 1,330 in three test runs. The resume now checks the whole area
-  again and skips what is on disk.
+  to 1,330 in three test runs. Every resume now checks the whole area
+  again and skips what is finished on disk.
 - **Early chunk loading after reopening a world.** Requests from the
   last session could block the same chunks in the next one.
 - **Solid entities from other mods.** The collision shortcut only knew
@@ -123,6 +123,13 @@ marks pre-release research builds.
   world loaded until the next one was running.
 - **Pregeneration bar after an error.** The boss bar now goes away when
   a run ends with an error.
+- **Cramming now follows the base game in more cases.** Pairs of mobs
+  were pushed once per tick where the base game pushes them twice.
+  Team collision rules were ignored, mobs did not push carts and boats,
+  players and vehicles did not count toward `maxEntityCramming`, and
+  wardens, iron golems and sulfur cubes did not react to touching
+  another mob. Tick time with 1,000 packed mobs is unchanged within
+  noise (6.4 to 6.9 ms, before 6.4 to 6.6, base game 7.8 to 8.3).
 
 ## [0.7.5-alpha] - 2026-10-23
 

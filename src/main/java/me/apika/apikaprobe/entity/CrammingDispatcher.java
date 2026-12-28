@@ -10,8 +10,10 @@ import me.apika.apikaprobe.RustBridge;
 import me.apika.apikaprobe.monitor.MonitorLog;
 
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.monster.cubemob.AbstractCubeMob;
 import net.minecraft.server.level.ServerLevel;
 
 /**
@@ -44,6 +46,10 @@ public final class CrammingDispatcher {
 
 	private static final CrammingTickState<ServerLevel> COMPLETED_TICK = new CrammingTickState<>();
 	private static final List<LivingEntity> MOB_SCRATCH = new ArrayList<>(1024);
+	// Pushable entities outside the batch: players, vehicles and mobs that are not plain.
+	private static final List<Entity> OTHERS = new ArrayList<>();
+	private static final it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap<Entity> BATCH_INDEX =
+			new it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap<>();
 
 	// Rate limiter for the "too many mobs to batch" warning. Without this,
 	// a single overloaded tick would print MAX_ENTITIES-overflow lines on
@@ -70,6 +76,8 @@ public final class CrammingDispatcher {
 	// Both would otherwise keep the closed world in memory until the next one ticks.
 	public static void onServerStopped() {
 		MOB_SCRATCH.clear();
+		OTHERS.clear();
+		BATCH_INDEX.clear();
 		COMPLETED_TICK.clear();
 	}
 
@@ -85,7 +93,43 @@ public final class CrammingDispatcher {
 	public static boolean shouldCancelVanilla(LivingEntity caller) {
 		if (!ENABLED || !RustBridge.NATIVE_AVAILABLE) return false;
 		if (!(caller.level() instanceof ServerLevel world)) return false;
-		return COMPLETED_TICK.isCompleted(world, world.getGameTime());
+		return COMPLETED_TICK.isCompleted(world, world.getGameTime()) && isPlain(caller, hasTeams(world));
+	}
+
+	private static boolean hasTeams(ServerLevel world) {
+		return !world.getScoreboard().getPlayerTeams().isEmpty();
+	}
+
+	// The batch only knows the base push, so contact reactions, teams and sleepers stay with vanilla.
+	private static boolean isPlain(LivingEntity mob, boolean teams) {
+		return PLAIN.get(mob.getClass()) && !mob.isSleeping() && (!teams || mob.getTeam() == null);
+	}
+
+	static final ClassValue<Boolean> PLAIN = new ClassValue<>() {
+		@Override
+		protected Boolean computeValue(Class<?> type) {
+			Class<?> push = declaringClass(type, "push", Entity.class);
+			return declaringClass(type, "pushEntities") == LivingEntity.class
+					&& declaringClass(type, "doPush", Entity.class) == LivingEntity.class
+					// The cube mob override only reacts to iron golems, which are never plain.
+					&& (push == LivingEntity.class || push == AbstractCubeMob.class);
+		}
+	};
+
+	// Null when the class cannot be inspected, which leaves the mob to vanilla.
+	private static Class<?> declaringClass(Class<?> type, String method, Class<?>... args) {
+		try {
+			for (Class<?> c = type; c != null; c = c.getSuperclass()) {
+				try {
+					return c.getDeclaredMethod(method, args).getDeclaringClass();
+				} catch (NoSuchMethodException e) {
+					// Declared further up.
+				}
+			}
+		} catch (LinkageError e) {
+			return null;
+		}
+		return null;
 	}
 
 	// =========================================================================
@@ -95,9 +139,15 @@ public final class CrammingDispatcher {
 	private static boolean runBatch(ServerLevel world) {
 		// 1. Collect all eligible mobs in this world.
 		MOB_SCRATCH.clear();
+		OTHERS.clear();
+		boolean teams = hasTeams(world);
 		for (Entity e : world.getAllEntities()) {
-			if (e instanceof Mob && e.isAlive() && !e.isRemoved()) {
-				MOB_SCRATCH.add((LivingEntity) e);
+			if (!e.isAlive() || e.isRemoved()) continue;
+			if (e instanceof Mob mob && isPlain(mob, teams)) {
+				// Mobs in chunks that do not tick neither push nor get pushed.
+				if (mob.isPushable() || world.isPositionEntityTicking(mob.blockPosition())) MOB_SCRATCH.add(mob);
+			} else if (e.isPushable()) {
+				OTHERS.add(e);
 			}
 		}
 		int count = MOB_SCRATCH.size();
@@ -123,6 +173,7 @@ public final class CrammingDispatcher {
 			return false;
 		}
 		CrammingHandoff.readResults(count, ACCUM_DX, ACCUM_DZ, NEIGHBOR_COUNT, CROWDED_COUNT);
+		pushOthers(world);
 
 		// 5. Apply pushes + cramming damage. Damage gate mirrors vanilla
 		//    LivingEntity.pushEntities (Yarn: tickCramming):
@@ -164,6 +215,21 @@ public final class CrammingDispatcher {
 		diagPushed += pushedThisBatch;
 		diagDamaged += damagedThisBatch;
 		return true;
+	}
+
+	// The batched mobs' own push against everything outside the batch, with vanilla's rules and calls.
+	private static void pushOthers(ServerLevel world) {
+		if (OTHERS.isEmpty()) return;
+		BATCH_INDEX.clear();
+		BATCH_INDEX.defaultReturnValue(-1);
+		for (int i = 0; i < MOB_SCRATCH.size(); i++) BATCH_INDEX.put(MOB_SCRATCH.get(i), i);
+		for (Entity other : OTHERS) {
+			for (Entity mob : world.getEntities(other, other.getBoundingBox(), BATCH_INDEX::containsKey)) {
+				if (!EntitySelector.pushableBy(mob).test(other)) continue;
+				if (!other.isPassenger()) CROWDED_COUNT[BATCH_INDEX.getInt(mob)]++;
+				other.push(mob);
+			}
+		}
 	}
 
 	private static void maybeLogOverflow(int count) {

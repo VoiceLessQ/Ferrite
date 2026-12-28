@@ -206,7 +206,7 @@ fn cell_hash(cx: i32, cz: i32) -> u64 {
 
 /// Seeds `results` with echoed entity_ids + zeroed accumulators, then
 /// walks every pair `(i, j)` with `i < j` whose AABBs overlap and
-/// applies the vanilla push formula.
+/// applies the vanilla push formula, once per pushable side.
 ///
 /// Complexity: O(N · k) where k is the average local density.
 /// In typical scenarios k is small (< 10); in a pit at extreme
@@ -359,8 +359,10 @@ fn process_pair(
     let dn = dx / sqrt_f;
     let en = dz / sqrt_f;
     let g = (1.0 / sqrt_f).min(1.0);
-    let push_dx = dn * g * PUSH_SCALE;
-    let push_dz = en * g * PUSH_SCALE;
+    // Each mob pushes every pushable neighbour in its own tick, so a pair is pushed once per pushable side.
+    let sides = f64::from(a.flags & FLAG_PUSHABLE) + f64::from(b.flags & FLAG_PUSHABLE);
+    let push_dx = dn * g * PUSH_SCALE * sides;
+    let push_dz = en * g * PUSH_SCALE * sides;
 
     let a_eligible = (a.flags & FLAG_PUSHABLE) != 0 && (a.flags & FLAG_VEHICLE) == 0;
     let b_eligible = (b.flags & FLAG_PUSHABLE) != 0 && (b.flags & FLAG_VEHICLE) == 0;
@@ -421,7 +423,19 @@ mod tests {
 
         // Magnitude check against hand computation:
         //   dx=0.5 dz=0.5 → f=0.5, sqrt(f)≈0.707, dn=0.707, g=1.0, push≈0.0354
-        assert!((results[1].accum_dx - 0.03535534).abs() < 1e-6);
+        // Both mobs push the pair in their own tick, so it counts twice.
+        assert!((results[1].accum_dx - 2.0 * 0.03535534).abs() < 1e-6);
+    }
+
+    #[test]
+    fn pair_with_one_pushable_side_is_pushed_once() {
+        let a = make_mob(1, 0.0, 0.0, 64.0, 66.0);
+        let mut b = make_mob(2, 0.5, 0.5, 64.0, 66.0);
+        b.flags = 0; // climbing: pushes others, is not found by them
+        let mut results = [CrammingResult::default(); 2];
+        compute_cramming(&[a, b], &mut results);
+        assert!((results[0].accum_dx + 0.03535534).abs() < 1e-6);
+        assert_eq!(results[1].accum_dx, 0.0);
     }
 
     #[test]

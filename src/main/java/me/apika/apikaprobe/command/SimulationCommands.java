@@ -28,7 +28,7 @@ final class SimulationCommands {
 		CrammingDispatcher.ENABLED = true;
 		me.apika.apikaprobe.config.FerriteConfig.set(
 				me.apika.apikaprobe.config.FerriteConfig.KEY_CRAMMING, true, true);
-		String msg = "[cramming] Ferrite cramming enabled — batched Rust path active (vanilla cramming damage NOT applied)";
+		String msg = "[cramming] Ferrite cramming enabled — batched Rust path active";
 		sendFeedback(ctx, msg, true);
 		Ferrite.LOGGER.info(msg);
 		return Command.SINGLE_SUCCESS;
