@@ -1,6 +1,7 @@
 package me.apika.apikaprobe;
 
 import me.apika.apikaprobe.bridge.Ferrite;
+import me.apika.apikaprobe.tools.NativeTemp;
 
 import java.io.File;
 import java.io.IOException;
@@ -70,7 +71,8 @@ public class RustBridge {
     }
 
     try {
-      File tempFile = File.createTempFile("rust_mod_", tempSuffix);
+      File tempFile = File.createTempFile(NativeTemp.PREFIX, tempSuffix);
+      NativeTemp.sweep(tempFile.toPath().getParent());
       tempFile.deleteOnExit();
       Files.copy(in, tempFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
 

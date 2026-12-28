@@ -67,6 +67,11 @@ final class WorldgenCommands {
 			sendFeedback(ctx, "[worldgen] native unavailable", false);
 			return Command.SINGLE_SUCCESS;
 		}
+		// The Rust noise state is built once, for the first world of the session.
+		if (ctx.getSource().getServer().overworld().getSeed() != WorldgenStateBootstrap.capturedWorldSeed()) {
+			sendFeedback(ctx, "[worldgen] sample only works in the first world opened after starting the game", false);
+			return 0;
+		}
 		String rawName = StringArgumentType.getString(ctx, "name").trim();
 		// Be forgiving about the namespace: if the user typed `temperature`
 		// (no colon), treat it as `minecraft:temperature`. Rust hashes the

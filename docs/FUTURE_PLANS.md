@@ -346,7 +346,7 @@ Binary is structurally correct (`lipo -info` confirms both slices).
 Runtime load unverified on real Apple hardware.
 
 **Status:** waiting for a Mac user to confirm. Log snippet showing
-`Loaded rust_mod from /tmp/rust_mod_*.dylib` is enough.
+`Loaded rust_mod from /tmp/ferrite_rust_mod_*.dylib` is enough.
 
 ### ARM Linux
 Not bundled. x86_64 Linux only.

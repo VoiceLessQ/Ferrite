@@ -76,7 +76,7 @@ Ferrite itself costs a few megabytes: about 3.4 KB of live Java objects on a loa
 | Windows x86_64 | Developed and tested throughout |
 | Linux x86_64 | Verified (Ubuntu 24.04) |
 | Linux aarch64 | Verified on a Raspberry Pi 4B |
-| macOS universal | Fat binary built in CI; runtime load not yet confirmed on real Apple hardware. A log line showing `Loaded rust_mod from /tmp/rust_mod_*.dylib` is enough to mark it verified. |
+| macOS universal | Fat binary built in CI; runtime load not yet confirmed on real Apple hardware. A log line showing `Loaded rust_mod from /tmp/ferrite_rust_mod_*.dylib` is enough to mark it verified. |
 
 If the native library fails to load on your platform, Ferrite falls back to vanilla behavior with no crash.
 

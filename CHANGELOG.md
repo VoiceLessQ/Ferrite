@@ -124,6 +124,14 @@ marks pre-release research builds.
   one was running, about 90 to 100 MB in a test. The rule compiler also
   kept the surface rules and registries of every world opened in the
   session. All of it is now released when the world closes.
+- **Native library files piled up in the temp folder.** Each start
+  unpacks a 1 MB library there. Windows cannot delete it while the game
+  has it loaded, and a crash skips the cleanup, so one file stayed
+  behind each time. A start now removes the ones older than a day.
+  Files from 0.7.5 and older, named `rust_mod_*`, can be deleted by hand.
+- **`/ferrite worldgen sample` in a second world.** It kept answering
+  for the seed of the first world opened in the session. It now says so
+  instead.
 - **Pregeneration bar after an error.** The boss bar now goes away when
   a run ends with an error.
 - **Cramming now follows the base game in more cases.** Pairs of mobs
