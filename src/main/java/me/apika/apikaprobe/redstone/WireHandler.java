@@ -664,11 +664,10 @@ public class WireHandler {
 			idx++;
 		}
 
-		// Resolve external power for every wire — depowerNetwork would
-		// normally do this; on the batch path we do it ourselves so the
-		// Rust kernel sees correct source contributions.
+		// Block power plus power from stable wires outside the batch.
 		for (int i = 0; i < n; i++) {
 			findExternalPower(rustWires[i]);
+			findPower(rustWires[i], true);
 		}
 
 		// Serialize. Direct linked-list walk avoids the per-wire lambda
@@ -680,7 +679,7 @@ public class WireHandler {
 			for (WireConnection c = w.connections.head(); c != null; c = c.next) {
 				if (slot >= RedstoneHandoff.NEIGHBOR_SLOTS) break;
 				int ni = c.wire.rustIndex;
-				if (ni >= 0) {
+				if (ni >= 0 && c.accept && !w.removed && !w.shouldBreak && !c.wire.removed && !c.wire.shouldBreak) {
 					rustNeighbors[slot++] = ni;
 				}
 			}
@@ -688,15 +687,12 @@ public class WireHandler {
 			for (int k = slot; k < RedstoneHandoff.NEIGHBOR_SLOTS; k++) {
 				rustNeighbors[k] = RedstoneHandoff.NO_NEIGHBOR;
 			}
-			// externalPower stays at its -1 sentinel for removed/shouldBreak
-			// wires (findExternalPower early-returns); the & 0x0F pack in
-			// writeNode would turn that into 15, a phantom full-strength
-			// source. Clamp to 0 before serialization.
+			// -1 on removed wires would pack as 15; clamp.
 			RedstoneHandoff.writeNode(
 					i,
 					w.pos.getX(), w.pos.getY(), w.pos.getZ(),
 					w.currentPower,
-					Math.max(0, w.externalPower),
+					Math.max(0, w.virtualPower),
 					RedstoneHandoff.FLAG_IS_WIRE,
 					rustNeighbors);
 		}
@@ -724,6 +720,10 @@ public class WireHandler {
 			return false;
 		}
 
+		for (int i = 0; i < n; i++) {
+			WireNode w = rustWires[i];
+			w.virtualPower = w.removed || w.shouldBreak ? w.externalPower : w.currentPower;
+		}
 		// Read deltas. Result format is (x, y, z, newPower) — look up the
 		// wire via the existing fastutil Long2ObjectMap (primitive-keyed,
 		// no Long boxing) instead of our own HashMap.
@@ -735,7 +735,14 @@ public class WireHandler {
 			Node node = nodes.get(key);
 			if (!(node instanceof WireNode wire)) continue;
 			wire.virtualPower = RedstoneHandoff.readResultNewPower(i);
-			queueWire(wire);
+		}
+		// Flow direction needs every final power in place first.
+		for (int i = 0; i < n; i++) {
+			WireNode w = rustWires[i];
+			if (!needsUpdate(w)) continue;
+			w.flowIn = 0;
+			findWirePower(w, false);
+			queueWire(w);
 		}
 
 		// Clear rustIndex marks + scratch slots so subsequent cascades
@@ -813,7 +820,7 @@ public class WireHandler {
 			for (WireConnection c = w.connections.head(); c != null; c = c.next) {
 				if (slot >= RedstoneHandoff.NEIGHBOR_SLOTS) break;
 				int ni = c.wire.rustIndex;
-				if (ni >= 0) {
+				if (ni >= 0 && c.offer) {
 					rustNeighbors[slot] = ni;
 					rustNeighborIDir[slot] = (byte) c.iDir;
 					slot++;
@@ -869,6 +876,10 @@ public class WireHandler {
 		// Apply results in returned (priority) order. setPower writes
 		// to world; queueNeighbors and updateNeighborShapes emit block
 		// + shape updates.
+		for (int i = 0; i < n; i++) {
+			WireNode w = rustWires[i];
+			if (!w.removed && !w.shouldBreak) w.virtualPower = w.currentPower;
+		}
 		for (int i = 0; i < changed; i++) {
 			long key = net.minecraft.core.BlockPos.asLong(
 					RedstoneHandoff.readAcResultX(i),

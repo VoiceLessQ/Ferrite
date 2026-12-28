@@ -8,12 +8,13 @@
 package me.apika.apikaprobe.redstone;
 
 import java.util.Map;
-import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
 
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RedstoneWireBlock;
 import net.minecraft.server.level.ServerLevel;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLevelEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.redstone.DefaultRedstoneWireEvaluator;
 import net.minecraft.world.level.Level;
@@ -31,14 +32,16 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>Per-world handler map: redstone cascades hold mutable per-cascade
  * state ({@code nodes}, {@code updates}, {@code updating} flag), so
- * each {@link ServerLevel} gets its own {@link WireHandler}. The map
- * uses {@link WeakHashMap} keys so an unloaded / GC'd world doesn't
- * pin the handler in memory.
+ * each {@link ServerLevel} gets its own {@link WireHandler}, dropped when
+ * the level unloads (the handler references its level).
  */
 public class FerriteRedstoneController extends DefaultRedstoneWireEvaluator {
 
-	/** One handler per world. Weak keys so unloaded worlds don't leak. */
-	private final Map<ServerLevel, WireHandler> handlers = new WeakHashMap<>();
+	private static final Map<ServerLevel, WireHandler> HANDLERS = new ConcurrentHashMap<>();
+
+	public static void register() {
+		ServerLevelEvents.UNLOAD.register((server, level) -> HANDLERS.remove(level));
+	}
 
 	public FerriteRedstoneController(RedstoneWireBlock wire) {
 		super(wire);
@@ -52,7 +55,7 @@ public class FerriteRedstoneController extends DefaultRedstoneWireEvaluator {
 			return;
 		}
 
-		WireHandler handler = handlers.computeIfAbsent(serverWorld, WireHandler::new);
+		WireHandler handler = HANDLERS.computeIfAbsent(serverWorld, WireHandler::new);
 
 		// Three-way dispatch matching AC's entry points:
 		//   blockAdded == true       → wire was placed

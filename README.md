@@ -8,7 +8,7 @@ Every port keeps vanilla behavior bit for bit and comes with an oracle that chec
 
 - **Cramming** (on by default, `/ferrite cramming on|off|status`). The mob-vs-mob cramming loop runs in Rust with a spatial hash, one JNI call per tick. Same push math, same `maxEntityCramming` damage rule as vanilla. Cuts entity-tick cost by roughly 65% next to a 1000+ mob farm.
 - **Entity query index and collider skip** (on by default since 0.7.3). A spatial index answers entity lookups in front of vanilla, and the collider skip fires only when the answer is provably empty. A 1022-zombie farm on a 4-core server went from 15.5 TPS at 64 ms/tick to 20 TPS at 31 ms, zero mismatches across 10.8M oracle checks. Kill switches: `-Dferrite.entityquery.cache=false` and `-Dferrite.entityquery.colliderskip=false`.
-- **Redstone** (`/ferrite redstone ac on`, off by default). An adaptation of [Space Walker's Alternate Current](https://github.com/SpaceWalkerRS/alternate-current). On the reference lag machine: ~15x fewer wire cascades, ~4x gate throughput, zero mismatches across ~150,000 oracle checks. Off by default so contraptions that depend on vanilla wire-update order (quasi-connectivity, 0-tick pulses, instawire) work untouched. With AC on, each cascade also runs through a Rust BFS kernel for another ~30% off wire cost; `/ferrite redstone bfs off` disables that part.
+- **Redstone** (`/ferrite redstone ac on`, off by default). An adaptation of [Space Walker's Alternate Current](https://github.com/SpaceWalkerRS/alternate-current). On the reference lag machine: ~15x fewer wire cascades, ~4x gate throughput, zero mismatches across ~150,000 oracle checks. Off by default so contraptions that depend on vanilla wire-update order (quasi-connectivity, 0-tick pulses, instawire) work untouched.
 - **Sign and furnace ticker gates** (on by default, no toggle). Vanilla ticks every sign and every furnace each tick. Ferrite drops the ticker for idle vanilla signs and empty vanilla furnaces and puts it back the moment they are used. About 70% less block-entity tick cost at 961 signs. Mod subclasses keep their tickers.
 - **World-creation pre-gen** (`/ferrite pregen <radius>`). Generates a border on a strong machine so a weak server reads chunks from disk. Re-running skips finished chunks.
 
@@ -46,7 +46,7 @@ Everything lives under `/ferrite`. Cramming, Alternate Current and the log setti
 |---|---|---|
 | `/ferrite cramming on\|off\|status` | Rust cramming. A/B switchable without a restart. | on |
 | `/ferrite redstone ac on\|off\|status` | Alternate Current wire algorithm. | off |
-| `/ferrite redstone bfs on\|off\|status` | Rust BFS for power propagation. Only active while AC is on. | on |
+| `/ferrite redstone bfs on\|off\|status` | Rust BFS for power propagation, no faster than the Java path. Only active while AC is on. | off |
 | `/ferrite redstone bfs-min <int>` | Smallest cascade (in wires) sent to Rust. | 1 |
 | `/ferrite redstone bench` | Built-in lag-machine benchmark in the current world. | n/a |
 | `/ferrite pregen <radius>` | Pre-generate chunks around spawn. `pregen inflight <n>` caps concurrency. | n/a |

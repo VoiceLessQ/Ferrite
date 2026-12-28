@@ -137,6 +137,19 @@ marks pre-release research builds.
   such as an interaction entity given a new width, could not be found
   near its edges. Boxes that hang below their entity, such as tall
   paintings, are now covered as well.
+- **Wrong redstone power with Alternate Current on.** The Rust BFS
+  step, on by default with `/ferrite redstone ac on`, ignored powered
+  wires just outside the part being updated, treated broken wires as
+  live and sent power down slopes that only carry it up. In random
+  test networks up to 45 of 60 ended with wrong power levels. It is
+  fixed, and since the fixed version is no faster than the Java path
+  (0.165 against 0.152 ms on a 256-wire field), it is now off by
+  default. The experimental `ac-rust` kernel had part of the same bug
+  and is fixed too. On 0.7.5 and older, use `/ferrite redstone bfs off`.
+- **Redstone check logged false mismatches.** It looked at wires that
+  were still waiting for their update, also with Alternate Current
+  off. It now runs at the end of the tick and only with it on.
+- **Closed worlds stayed in memory after using Alternate Current.**
 
 ### Removed
 - **Hopper extract hint and hopper highway.** Both lost their hooks in

@@ -107,6 +107,7 @@ public class Ferrite implements ModInitializer {
 		PreChunkDispatcher.register();
 		RedstonePhaseMonitor.register();
 		RedstoneOracle.register();
+		me.apika.apikaprobe.redstone.FerriteRedstoneController.register();
 		FerriteDispatcherProbe.register();
 		FerriteCommand.register();
 		WorldgenStateBootstrap.register();

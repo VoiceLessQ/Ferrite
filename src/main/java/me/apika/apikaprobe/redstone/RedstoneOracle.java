@@ -2,9 +2,12 @@ package me.apika.apikaprobe.redstone;
 
 import java.util.ArrayDeque;
 import java.util.HashSet;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 
 import net.minecraft.world.level.block.state.BlockState;
@@ -101,12 +104,39 @@ public final class RedstoneOracle {
 		boolean blockAdded;
 		Orientation orientation;
 		String worldKey;
+
+		Snapshot copy() {
+			Snapshot c = new Snapshot();
+			c.pos = pos;
+			c.preWritePower = preWritePower;
+			c.blockAdded = blockAdded;
+			c.orientation = orientation;
+			c.worldKey = worldKey;
+			return c;
+		}
 	}
+
+	private record Pending(Level world, Snapshot snap) {}
+
+	// Checked at end of tick: mid-tick, wires still waiting for their update look wrong.
+	private static final int MAX_PENDING = 256;
+	private static final ConcurrentLinkedQueue<Pending> PENDING = new ConcurrentLinkedQueue<>();
+	private static final AtomicInteger PENDING_COUNT = new AtomicInteger();
 
 	private RedstoneOracle() {}
 
 	public static void register() {
-		ServerTickEvents.END_SERVER_TICK.register(server -> maybeReport());
+		ServerTickEvents.END_SERVER_TICK.register(server -> {
+			for (Pending p; (p = PENDING.poll()) != null; ) {
+				PENDING_COUNT.decrementAndGet();
+				runBfsVerification(p.world(), p.snap());
+			}
+			maybeReport();
+		});
+		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+			PENDING.clear();
+			PENDING_COUNT.set(0);
+		});
 	}
 
 	private static volatile boolean controllerInitFailed;
@@ -146,7 +176,7 @@ public final class RedstoneOracle {
 	public static void onWireUpdateBegin(
 			Level world, BlockPos pos, BlockState state,
 			Orientation orientation, boolean blockAdded) {
-		if (!ENABLED || world.isClientSide()) return;
+		if (!ENABLED || !FerriteWireConfig.ENABLED || world.isClientSide()) return;
 		int[] depth = DEPTH.get();
 		if (depth[0]++ != 0) return;
 		Snapshot snap = SNAPSHOT.get();
@@ -168,7 +198,7 @@ public final class RedstoneOracle {
 	}
 
 	public static void onWireUpdateEnd(Level world, BlockPos pos) {
-		if (!ENABLED || world.isClientSide()) return;
+		if (!ENABLED || !FerriteWireConfig.ENABLED || world.isClientSide()) return;
 		int[] depth = DEPTH.get();
 		if (--depth[0] != 0) {
 			if (depth[0] < 0) depth[0] = 0;
@@ -187,7 +217,10 @@ public final class RedstoneOracle {
 			snap.pos = null;
 			return;
 		}
-		runBfsVerification(world, snap);
+		if (PENDING_COUNT.get() < MAX_PENDING) {
+			PENDING_COUNT.incrementAndGet();
+			PENDING.add(new Pending(world, snap.copy()));
+		}
 		snap.pos = null;
 	}
 
