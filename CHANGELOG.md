@@ -7,235 +7,114 @@ marks pre-release research builds.
 
 ## [Unreleased]
 
+## [0.7.6-alpha] - 2026-12-28
+
 ### Added
-- **Blending scan, on by default.** Vanilla checks each new region
-  for old chunks with 1024 separate disk tasks; this does the same
-  check in 32. Same answer, compared against vanilla for 1 in 16
-  regions. On a 4-core server with a slow disk, pregenerating 2,601
-  chunks took 51.2 s against 94.8 s, and a player flying into new
-  terrain got 53 chunks per second against 29 to 39, without the 2 to
-  10 second server stalls vanilla had there. It stays off when another
-  mod changes the same class. Off: `/ferrite blend off` or
-  `-Dferrite.blendscan=off`. Counters: `/ferrite blend report`.
-- **More chunks in work per player, on by default.** Vanilla keeps 4
-  chunks in generation at a time for player view; Ferrite keeps 16.
-  The chunks are the same, only more of them are in progress at once.
-  Flying into new terrain produced about 60% more chunks per second on
-  a 24-core desktop and 18% more on a 4-core server. Vanilla value:
-  `-Dferrite.ticketThrottle=0`.
-- **Terrain fill kernels, on by default.** Three pieces of the 26.3
-  terrain fill with the same float results as vanilla: the noise
-  layers, structure terrain blending and the interpolation fill. With
-  all three on, the same server spent 32% less time in terrain fill
-  and pregenerated four 2,601-chunk areas in 174.9 s against 194.4 s.
-  Each has an oracle at 1 in 64 and a `report` command, and stays off
-  when another mod changes the same class. Off:
-  `/ferrite noise kernel off`, `/ferrite beard off`,
-  `/ferrite cellfill off`, or `-Dferrite.noisekernel=off`,
-  `-Dferrite.beardwalk=off`, `-Dferrite.cellfill=off`.
-- **Atomic save for world data, opt-in.** Vanilla writes the files
-  under `data/` (`world_gen_settings.dat`, `world_border.dat` and the
-  rest) in place: it empties the file, then fills it. If the game is
-  killed in between, the file is 10 bytes long. An empty
-  `world_gen_settings.dat` stops the world from loading, even in Safe
-  Mode; an empty `world_border.dat` resets the border. With
-  `-Dferrite.atomicSave=on` each file is written to a temp file and
-  renamed over the old one, the way vanilla already treats
-  `level.dat`. Kill test on a hard disk, opening a 185 MB world and
-  killing the game 0.2 to 1.6 s after the server starts: plain vanilla
-  lost a border file in 3 of 12 kills, the queued save below lost
-  `world_gen_settings.dat` in 7 of 8, and with atomic save on 23 of 23
-  kills left every data file whole. The queued save switches it on by
-  itself. If a rename fails, it goes back to the vanilla write for the
-  session and logs a warning. Off by default.
-- **Queued save at world open, opt-in.** When a singleplayer world
-  opens, vanilla saves everything and waits until the disk confirms
-  it, and it writes `level.dat` twice within a second. With
-  `-Dferrite.openSave=queued` the save is handed to the background
-  writers like an autosave, both `level.dat` writes run behind in
-  order, and any later save waits for them first. On a spinning hard
-  disk, three boots each, alternating: creating a world took 2447 to
-  2776 ms against 5819 to 6547 ms (server start time from the log),
-  and opening an existing 185 MB world took 2180 to 2387 ms against
-  3888 to 4485 ms. With the saves folder in memory vanilla creates a
-  world in 2.3 s, so an SSD has little to gain. It needs the atomic
-  save above and switches it on. Off by default.
-  `./gradlew runClient -Pferrite.opentest=<world>` repeats the open
-  timing.
+- **Blending scan, on by default.** Checks a new region for old chunks
+  with 32 disk tasks instead of 1024. On a 4-core server with a slow
+  disk, a 2,601-chunk pregen took 51.2 s against 94.8 s. Off:
+  `/ferrite blend off` or `-Dferrite.blendscan=off`.
+- **More chunks in work per player, on by default.** 16 at a time
+  instead of 4. Flying into new terrain gave about 60% more chunks per
+  second on a 24-core desktop and 18% on a 4-core server. Vanilla
+  value: `-Dferrite.ticketThrottle=0`.
+- **Terrain fill kernels, on by default.** Noise layers, structure
+  blending and interpolation, with the same results as vanilla and 32%
+  less time in terrain fill. Off: `/ferrite noise kernel off`,
+  `/ferrite beard off`, `/ferrite cellfill off`, or
+  `-Dferrite.noisekernel=off`, `-Dferrite.beardwalk=off`,
+  `-Dferrite.cellfill=off`.
+- **Atomic save for world data, opt-in.** A game killed while saving
+  can leave an empty file under `data/`, and an empty
+  `world_gen_settings.dat` stops the world from loading. With
+  `-Dferrite.atomicSave=on`, 23 of 23 kills left every file whole.
+- **Queued save at world open, opt-in.** Creating a world on a hard
+  disk took 2.4 to 2.8 s against 5.8 to 6.5 s. An SSD gains little. On:
+  `-Dferrite.openSave=queued`, which also turns on the atomic save.
 
 ### Changed
-- **Faster world load.** Ferrite reads the 7,594 biome entries of the
-  overworld when a world loads. That step used a slow lookup per entry
-  and held the server thread for 307 to 521 ms; it now takes 117 to
-  143 ms with the same data (checksum compared, two boots each).
-- **Pregeneration for large areas.** The radius at world creation now
-  goes to 250 chunks (was 50) and the slider shows the width in blocks
-  and the expected size on disk; `/ferrite pregen` takes up to 500.
-  While a pregeneration runs flat out, vanilla keeps every generated
-  chunk in memory until the run stops, so a radius of 150 ran a 3 GB
-  heap out of memory near 29,700 chunks. The run now pauses when too
-  many chunks are loaded or queued for the disk and waits for them to
-  save, and areas over radius 40 are filled in 32-chunk squares from
-  the centre outward so the pauses stay short. Radius 150 (90,601
-  chunks) finished in about 6.3 minutes on a 24-core desktop with a
-  3 GB heap, about 80 s of it in pauses. On a 4-core server with a
-  2 GB heap and a player online, radius 60 took 5.8 minutes, or 10.9
-  with `sync-chunk-writes=true`, where the disk sets the pace. A cancelled or interrupted run resumes in the same order.
-  If another mod replaces chunk storage, the pause counts only loaded and
-  unloading chunks. A chunk that another mod drops before it is finished
-  is requested again, and the log says how many stayed unfinished.
-  Loaded-chunk budget: `-Dferrite.pregen.loaded`. Order:
+- **Faster world load.** Reading the biome entries takes 117 to 143 ms,
+  before 307 to 521 ms.
+- **Pregeneration for large areas.** Radius up to 250 chunks at world
+  creation and 500 with `/ferrite pregen`. It pauses to let chunks
+  save, so radius 150 (90,601 chunks) now finishes on a 3 GB heap, in
+  about 6.3 minutes on a 24-core desktop. Settings:
+  `-Dferrite.pregen.loaded` and
   `/ferrite pregen order auto|ring|block`.
-- **Features turn themselves off on a mismatch.** When an oracle finds
-  a difference from vanilla, the entity query filter, collider skip,
-  ore kernel or surface rule compiler switches off until restart and
-  vanilla takes over. The log names the feature. Before, a mismatch
-  was only logged.
-- **A native error no longer stops the server.** A failure inside the
-  native library now reaches Java as an exception. Cramming and the
-  redstone kernels fall back to vanilla for the rest of the session.
+- **Features turn themselves off on a mismatch.** The entity query
+  filter, collider skip, ore kernel and rule compiler fall back to
+  vanilla until restart, and the log names the feature.
+- **A native error no longer stops the server.** Cramming and the
+  redstone kernels fall back to vanilla for the session.
 
 ### Fixed
-- **Cramming crash with parallel entity ticking (#22).** Batches run before entity ticks; above 2048 mobs, vanilla cramming runs.
-- **Entity tick monitor crash with parallel entity ticking.** Shared counters are thread-safe.
-- **Ore kernel crash when another mod tracks random-tick blocks (#24).**
-  The 1 in 64 check now works on plain block copies, and an error in it
-  turns the kernel off instead of failing the chunk.
-- **Pregeneration could stop without a message.** An error that ends a
-  run is now logged with its cause and how many chunks were done.
-- **Stopping the server during a pregeneration.** The stop could fail
-  with an exception and hang. The run now ends first and keeps its
-  resume point.
-- **Resumed pregeneration could skip chunks.** At radius 40 and under,
-  up to 200 chunks that were in progress at the stop were never
-  finished, though the run said complete.
-- **Pregeneration after a crash.** Chunks that were only in memory when
-  the game was killed stayed unfinished after the resume: about 1,000
-  to 1,330 in three test runs. Every resume now checks the whole area
-  again and skips what is finished on disk.
-- **Early chunk loading after reopening a world.** Requests from the
-  last session could block the same chunks in the next one.
-- **Solid entities from other mods.** The collision shortcut only knew
-  the solid entities of the base game, so others could be walked
-  through until its 1 in 16 check turned it off. It now looks at what
-  each entity class does.
-- **Closed worlds stayed in memory.** After leaving a singleplayer
-  world, four places in Ferrite kept its server loaded until the next
-  one was running, about 90 to 100 MB in a test. The rule compiler also
-  kept the surface rules and registries of every world opened in the
-  session. All of it is now released when the world closes.
-- **Native library files piled up in the temp folder.** Each start
-  unpacks a 1 MB library there. Windows cannot delete it while the game
-  has it loaded, and a crash skips the cleanup, so one file stayed
-  behind each time. A start now removes the ones older than a day.
-  Files from 0.7.5 and older, named `rust_mod_*`, can be deleted by hand.
-- **`/ferrite worldgen sample` in a second world.** It kept answering
-  for the seed of the first world opened in the session. It now says so
-  instead.
-- **Pregeneration bar after an error.** The boss bar now goes away when
-  a run ends with an error.
-- **Cramming now follows the base game in more cases.** Pairs of mobs
-  were pushed once per tick where the base game pushes them twice.
-  Team collision rules were ignored, mobs did not push carts and boats,
-  players and vehicles did not count toward `maxEntityCramming`, and
-  wardens, iron golems and sulfur cubes did not react to touching
-  another mob. Dying mobs push again until they are gone. Tick time
-  with 1,000 packed mobs is unchanged within
-  noise (6.4 to 6.9 ms, before 6.4 to 6.6, base game 7.8 to 8.3).
-- **Furnaces filled by loaded data never smelted.** `/clone`,
-  `/data merge`, `/setblock` with contents and other ways that load
-  data into a placed furnace did not wake it up. The same goes for a
-  furnace placed from an item that already holds items, for example a
-  copy made with Ctrl and pick block in creative.
-- **Entity lookups after a resize.** An entity that grew without moving,
-  such as an interaction entity given a new width, could not be found
-  near its edges. Boxes that hang below their entity, such as tall
-  paintings, are now covered as well.
-- **Wrong redstone power with Alternate Current on.** The Rust BFS
-  step, on by default with `/ferrite redstone ac on`, ignored powered
-  wires just outside the part being updated, treated broken wires as
-  live and sent power down slopes that only carry it up. In random
-  test networks up to 45 of 60 ended with wrong power levels. It is
-  fixed, and since the fixed version is no faster than the Java path
-  (0.165 against 0.152 ms on a 256-wire field), it is now off by
-  default. The experimental `ac-rust` kernel had part of the same bug
-  and is fixed too. On 0.7.5 and older, use `/ferrite redstone bfs off`.
-- **Redstone check logged false mismatches.** It looked at wires that
-  were still waiting for their update, also with Alternate Current
-  off. It now runs at the end of the tick and only with it on.
-- **Redstone check loaded chunks.** For 1 in 100 wire updates it
-  followed the wire up to 64 blocks, also into chunks that were not
-  loaded, and loaded them. It now stops at the loaded edge.
-- **Closed worlds stayed in memory after using Alternate Current.**
-
-- **Pregeneration could start on the wrong world.** The choice made on
-  the "More" tab was matched by display name. After a cancelled
-  creation, opening an older world with the same name pregenerated that
-  one. It is now matched by folder.
-- **Chunk forcing ignored spectators.** `/ferrite chunkforce` generated
-  chunks around spectators with `spectators_generate_chunks` off. It
-  now follows the game rule.
-- **Entity searches missed entities high up or in huge boxes.** The
-  entity filter skipped entities above y 2047, and skipped everything
-  when a search box reached past about 2 billion blocks, for example
-  `@e[y=0,dy=3000000000]`. Both now match vanilla.
-- **Chunks requested ahead of spectators.** The movement prediction
-  asked for chunks in front of a flying spectator with
-  `spectators_generate_chunks` off. It now follows the game rule.
-- **`[entity-render]` lines with the monitor log off.** The client line
-  ignored `/ferrite log monitors off` and the quiet default on heaps of
-  3 GB or less.
-- **Server crash from commands without the native library.** On a
-  platform the jar has no library for, `/ferrite density sample`,
-  `dump`, `bench-region` and `bench-buffer`, and `/ferrite biome rust`
-  and `predict`, stopped the whole server. They now answer that the
-  library is not loaded.
+- **Crashes with other mods.** Cramming and the entity tick monitor
+  with parallel entity ticking (#22), and the ore kernel with mods that
+  track random-tick blocks (#24).
+- **Crash without the native library.** Some `/ferrite density` and
+  `/ferrite biome` commands stopped the server on platforms the jar has
+  no library for.
+- **Pregeneration.** It could skip chunks after a stop or crash, hang
+  the server on stop, end without a message, leave its boss bar behind,
+  or start on an older world with the same name.
+- **Cramming follows vanilla in more cases.** Push strength, team
+  rules, carts and boats, players and vehicles in `maxEntityCramming`,
+  dying mobs, and the reactions of wardens, iron golems and sulfur
+  cubes.
+- **Furnaces that never smelted.** Those filled by `/clone`,
+  `/data merge` or `/setblock`, or placed from an item that already
+  holds items.
+- **Wrong redstone power with Alternate Current on.** The Rust BFS step
+  is fixed and now off by default. On 0.7.5 and older, use
+  `/ferrite redstone bfs off`.
+- **Redstone check.** It logged false mismatches and loaded chunks that
+  were not loaded.
+- **Entity lookups.** They missed resized entities, entities above
+  y 2047 and very large search boxes.
+- **Solid entities from other mods** could be walked through.
+- **Closed worlds stayed in memory** after leaving them, about 90 to
+  100 MB in a test.
+- **Early chunk loading** could stay blocked after reopening a world.
+- **Spectators.** Chunk forcing and movement prediction now follow
+  `spectators_generate_chunks`.
+- **Native library files piled up in the temp folder.** Old ones are
+  now removed at start. Files named `rust_mod_*`, from 0.7.5 and older,
+  can be deleted by hand.
+- **`/ferrite worldgen sample`** answered for the wrong seed in a second
+  world. It now says so instead.
+- **`[entity-render]` lines** ignored `/ferrite log monitors off`.
 
 ### Removed
-- **Hopper extract hint and hopper highway.** Both lost their hooks in
-  the move to 26.2 and have done nothing since, while the README and
-  `/ferrite hopper highway` still offered them. The command, the
-  settings and the leftover code are gone; hoppers run as plain
-  vanilla, as they already did. A saved `hopper` line in
-  `ferrite.properties` is ignored.
+- **Hopper extract hint and hopper highway.** They had done nothing
+  since 26.2. Hoppers run as vanilla, as they already did.
 
 ## [0.7.5-alpha] - 2026-10-23
 
 ### Added
-- **Ore placement kernel, on by default.** Same blocks and random
-  draws as vanilla, 9% less ore time on a 24-core desktop and 15% on a
-  4-core server (pregen about 6% sooner). An oracle replays 1 in 64
-  veins; a full check of 1.5M veins in the overworld and nether found
-  no differences. Off: `/ferrite ore off` or `-Dferrite.orekernel=off`.
-  Counters: `/ferrite ore report`. Odd ore in new chunks? Open an
-  issue with seed, coordinates and the report line.
+- **Ore placement kernel, on by default.** Same ore as vanilla, 9% less
+  ore time on a 24-core desktop and 15% on a 4-core server. 1.5M veins
+  checked, no differences. Off: `/ferrite ore off` or
+  `-Dferrite.orekernel=off`. Odd ore in new chunks? Open an issue with
+  seed, coordinates and `/ferrite ore report`.
+- **Surface rule compiler, on by default.** Same surface as vanilla,
+  datapacks included, in 16-27% less time on a 24-core desktop and
+  18-33% on a 4-core server. 240M blocks checked, no differences. Steps
+  aside when another mod changes the material rules. Off:
+  `/ferrite rules off` or `-Dferrite.rules=off`; force on:
+  `-Dferrite.rules=on`. Odd surface blocks? Open an issue with seed,
+  coordinates and `/ferrite rules report`.
+- **Both together.** Pregens finish about 8% sooner on a 4-core server.
+  On a 24-core desktop the time is the same with 9% less worker CPU.
 - **Entity tracker probe.** `/ferrite probe tracker on|report|reset`
-  reports tracker cost in ms per tick. Off by default. With 1021
-  zombies on a 4-core server: 0.45 to 0.66 ms/tick, under 3%.
-- **Surface rule compiler, on by default.** The 26.3 material rule
-  tree is compiled into one class per chunk shape, still calling the
-  vanilla rules in vanilla order, so datapacks work as written.
-  Surface time drops 16-27% on a 24-core desktop and 18-33% on a
-  4-core server; pregens finish 3-4% sooner. An oracle reruns vanilla
-  on 1 in 64 chunks and keeps vanilla blocks on any mismatch; a full
-  check of 240M blocks over five world types and three dimensions
-  found none. Steps aside when another mod changes the material rule
-  classes. Off: `/ferrite rules off` or `-Dferrite.rules=off`; force
-  on: `-Dferrite.rules=on`. Counters: `/ferrite rules report`. Odd
-  surface blocks in new chunks? Open an issue with seed, coordinates
-  and the report line.
-- **Ore kernel and rule compiler together.** Pregens finish about 8%
-  sooner on a 4-core server. On a 24-core desktop wall time stays
-  flat because workers already sit partly idle, but worker CPU drops
-  9%. Both oracles ran at 1 in 64 and found no mismatches.
+  shows tracker cost in ms per tick. Off by default.
 
 ### Fixed
-- **Biome validator counts exact ties as ties.** Over 2000 samples on
-  26.3 it reads 1999 pass, 1 tie, 0 fail.
+- **Biome validator counts exact ties as ties.** 2000 samples on 26.3:
+  1999 pass, 1 tie, 0 fail.
 - **Dead toggles now say so.** `/ferrite surface dispatch`,
   `/ferrite aquifer rust`, `/ferrite aquifer parity` and
-  `/ferrite biome route` report inactive instead of success, and
-  `-Dferrite.bulkChunkDensity=true` logs a boot warning.
+  `/ferrite biome route` report inactive, and
+  `-Dferrite.bulkChunkDensity=true` logs a warning at boot.
 
 ## [0.7.4-alpha] - 2026-09-19
 

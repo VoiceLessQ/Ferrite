@@ -9,7 +9,7 @@ body:
     id: ferrite
     attributes:
       label: Ferrite version
-      placeholder: 0.7.5-alpha+26.3
+      placeholder: 0.7.6-alpha+26.3
     validations:
       required: true
   - type: input
