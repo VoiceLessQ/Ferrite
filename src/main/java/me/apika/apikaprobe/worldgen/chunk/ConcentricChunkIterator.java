@@ -43,17 +43,6 @@ public final class ConcentricChunkIterator implements Iterator<ChunkPos> {
 		this.flat = order == ChunkOrder.RING ? null : order.sequence(centerX, centerZ, radius);
 	}
 
-	public ConcentricChunkIterator(int centerX, int centerZ, int radius, State state) {
-		this(centerX, centerZ, radius, state.order());
-		// Steps back past what was in flight at the last checkpoint; done chunks are skipped on resubmit.
-		final int start = Math.max(0, Math.min(total, state.emitted()) - RESUME_REWIND);
-		if (flat != null) {
-			this.emitted = start;
-		} else {
-			while (emitted < start) next();
-		}
-	}
-
 	public int totalChunks() {
 		return total;
 	}
@@ -62,9 +51,7 @@ public final class ConcentricChunkIterator implements Iterator<ChunkPos> {
 		return new State(currentRing, side, sidePos, emitted, order);
 	}
 
-	private static final int RESUME_REWIND = 1200;
-
-	/** Iterator position snapshot suitable for resume. */
+	/** How far the walk got. A resume starts over: only the disk knows which chunks are finished. */
 	public record State(int currentRing, int side, int sidePos, int emitted, ChunkOrder order) {}
 
 	@Override

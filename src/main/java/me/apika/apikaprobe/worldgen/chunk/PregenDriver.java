@@ -83,10 +83,6 @@ public final class PregenDriver {
 		this.progress = progress;
 		this.checkpointer = checkpointer;
 		this.total = iterator.totalChunks();
-		// Resume case: 'done' starts at the iterator's already-emitted
-		// count so progress / ETA reflect overall world progress, not
-		// just this resume session.
-		this.done.set(iterator.snapshot().emitted());
 	}
 
 	public static CompletableFuture<Void> run(ServerLevel world, int centerX, int centerZ,
@@ -110,7 +106,7 @@ public final class PregenDriver {
 			PregenSnapshot snap, PregenProgressListener progress,
 			PregenCheckpointer checkpointer) {
 		ConcentricChunkIterator iter = new ConcentricChunkIterator(
-				snap.centerX(), snap.centerZ(), snap.radius(), snap.iteratorState());
+				snap.centerX(), snap.centerZ(), snap.radius(), snap.iteratorState().order());
 		return start(new PregenDriver(world, snap.centerX(), snap.centerZ(),
 				snap.radius(), iter, progress, checkpointer));
 	}
@@ -149,7 +145,7 @@ public final class PregenDriver {
 		return stopping;
 	}
 
-	// False when the server stops: requests still open may never complete then, and resume redoes them.
+	// False when the server stops: requests still open may never complete then, and a resume finds them missing.
 	private boolean awaitSlots(int n) {
 		boolean interrupted = false;
 		try {
@@ -256,7 +252,7 @@ public final class PregenDriver {
 
 	private void loop() {
 		try {
-			// Replaces the resume point of the last session, whose saved mark no longer holds.
+			// A kill before the first interval still resumes.
 			if (checkpointer != null) checkpointer.onCheckpoint(iterator.snapshot());
 			int sinceLastCheckpoint = 0;
 			int sinceLoadCheck = 0;

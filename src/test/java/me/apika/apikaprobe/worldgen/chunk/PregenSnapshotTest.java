@@ -14,41 +14,20 @@ class PregenSnapshotTest {
 	@TempDir
 	Path dir;
 
-	private Path write(int emitted) throws IOException {
+	@Test
+	void readsBackWhatWasWritten() throws IOException {
 		Path file = dir.resolve(PregenSnapshot.SNAPSHOT_FILE);
-		new PregenSnapshot("w", 3, -7, 60, new ConcentricChunkIterator.State(4, 1, 2, emitted, ChunkOrder.BLOCK)).writeTo(file);
-		return file;
-	}
-
-	private static int emitted(Path file) {
-		return PregenSnapshot.readFrom(file).orElseThrow().iteratorState().emitted();
-	}
-
-	@Test
-	void crashWalksTheAreaAgain() throws IOException {
-		assertEquals(0, emitted(write(5000)));
+		PregenSnapshot snap = new PregenSnapshot("w", 3, -7, 60, new ConcentricChunkIterator.State(4, 1, 2, 5000, ChunkOrder.BLOCK));
+		snap.writeTo(file);
+		snap.writeTo(file);
+		assertEquals(snap, PregenSnapshot.readFrom(file).orElseThrow());
+		assertFalse(Files.exists(dir.resolve(PregenSnapshot.SNAPSHOT_FILE + ".tmp")));
 	}
 
 	@Test
-	void savedStopKeepsThePosition() throws IOException {
-		Path file = write(5000);
-		PregenSnapshot.markSaved(file);
-		PregenSnapshot snap = PregenSnapshot.readFrom(file).orElseThrow();
-		assertEquals(new ConcentricChunkIterator.State(4, 1, 2, 5000, ChunkOrder.BLOCK), snap.iteratorState());
-		assertEquals(60, snap.radius());
-	}
-
-	@Test
-	void nextCheckpointDropsTheSavedMark() throws IOException {
-		PregenSnapshot.markSaved(write(5000));
-		assertEquals(0, emitted(write(5100)));
-	}
-
-	@Test
-	void markSavedWithoutSnapshotCreatesNothing() throws IOException {
+	void cutOffFileIsIgnored() throws IOException {
 		Path file = dir.resolve(PregenSnapshot.SNAPSHOT_FILE);
-		PregenSnapshot.markSaved(file);
-		assertFalse(Files.exists(file));
+		Files.writeString(file, "worldName=w\ncenterX=3\n");
 		assertTrue(PregenSnapshot.readFrom(file).isEmpty());
 	}
 }

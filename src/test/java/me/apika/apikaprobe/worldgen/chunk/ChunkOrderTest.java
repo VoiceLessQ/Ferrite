@@ -33,22 +33,4 @@ class ChunkOrderTest {
 		ChunkPos first = new ConcentricChunkIterator(0, 0, 100, ChunkOrder.BLOCK).next();
 		assertTrue(Math.abs(first.x()) <= ChunkOrder.BLOCK_SIDE && Math.abs(first.z()) <= ChunkOrder.BLOCK_SIDE, "first chunk " + first);
 	}
-
-	@Test
-	void resumedRunsCoverTheRest() {
-		for (ChunkOrder order : new ChunkOrder[] { ChunkOrder.RING, ChunkOrder.BLOCK }) {
-			ConcentricChunkIterator it = new ConcentricChunkIterator(0, 0, 60, order);
-			Set<Long> seen = new HashSet<>();
-			for (int i = 0; i < 5000; i++) {
-				ChunkPos p = it.next();
-				seen.add(ChunkPos.pack(p.x(), p.z()));
-			}
-			ConcentricChunkIterator resumed = new ConcentricChunkIterator(0, 0, 60, it.snapshot());
-			while (resumed.hasNext()) {
-				ChunkPos p = resumed.next();
-				seen.add(ChunkPos.pack(p.x(), p.z()));
-			}
-			assertEquals(121 * 121, seen.size(), order + " lost chunks across a resume");
-		}
-	}
 }
