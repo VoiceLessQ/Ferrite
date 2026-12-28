@@ -171,6 +171,11 @@ marks pre-release research builds.
 - **`[entity-render]` lines with the monitor log off.** The client line
   ignored `/ferrite log monitors off` and the quiet default on heaps of
   3 GB or less.
+- **Server crash from commands without the native library.** On a
+  platform the jar has no library for, `/ferrite density sample`,
+  `dump`, `bench-region` and `bench-buffer`, and `/ferrite biome rust`
+  and `predict`, stopped the whole server. They now answer that the
+  library is not loaded.
 
 ### Removed
 - **Hopper extract hint and hopper highway.** Both lost their hooks in

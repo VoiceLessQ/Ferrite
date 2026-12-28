@@ -10,6 +10,7 @@ import me.apika.apikaprobe.redstone.FerriteWireConfig;
 import me.apika.apikaprobe.redstone.RedstoneQueueBench;
 import net.minecraft.commands.CommandSourceStack;
 
+import static me.apika.apikaprobe.command.FerriteCommand.nativeMissing;
 import static me.apika.apikaprobe.command.FerriteCommand.sendFeedback;
 
 final class SimulationCommands {
@@ -189,6 +190,7 @@ final class SimulationCommands {
 	}
 
 	static int redstoneBench(CommandContext<CommandSourceStack> ctx) {
+		if (nativeMissing(ctx, "[redstone-bench]")) return 0;
 		int[] sizes = {100, 1000, 10000};
 		sendFeedback(ctx, "[redstone-bench] running (see latest.log for full results)", false);
 		Ferrite.LOGGER.info("[redstone-bench] Phase 1 priority queue bench — gate: Rust ≥2× Java at N≥1000");

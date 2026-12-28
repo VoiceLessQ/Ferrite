@@ -25,6 +25,7 @@ import me.apika.apikaprobe.worldgen.WorldgenStateBootstrap;
 import net.minecraft.commands.CommandSourceStack;
 
 import static me.apika.apikaprobe.command.FerriteCommand.sendFeedback;
+import static me.apika.apikaprobe.command.FerriteCommand.nativeMissing;
 
 final class WorldgenCommands {
 
@@ -123,6 +124,7 @@ final class WorldgenCommands {
 	 *  output should match what vanilla's per-block compute would
 	 *  produce; we sample-check 16 random positions for parity. */
 	static int densityBenchBuffer(CommandContext<CommandSourceStack> ctx) {
+		if (nativeMissing(ctx, "[density]")) return 0;
 		final String name = "ferrite:terrain/final_density";
 		final int chunkMinX = 0;
 		final int chunkMinZ = 0;
@@ -200,6 +202,7 @@ final class WorldgenCommands {
 	}
 
 	static int densityBenchRegion(CommandContext<CommandSourceStack> ctx) {
+		if (nativeMissing(ctx, "[density]")) return 0;
 		final String name = "ferrite:terrain/final_density";
 		// Cell-corner grid: 4 × 97 × 4. Y range -64..320 at step 4 = 97
 		// inclusive cell-Y rows. Same shape NoiseChunk would corner-sample.
@@ -287,6 +290,7 @@ final class WorldgenCommands {
 	}
 
 	static int densityDump(CommandContext<CommandSourceStack> ctx) {
+		if (nativeMissing(ctx, "[density]")) return 0;
 		String name = StringArgumentType.getString(ctx, "name").trim();
 		if (!name.contains(":")) name = "minecraft:" + name;
 		byte[] nameBytes = name.getBytes(java.nio.charset.StandardCharsets.UTF_8);
@@ -305,6 +309,7 @@ final class WorldgenCommands {
 	}
 
 	static int densitySample(CommandContext<CommandSourceStack> ctx) {
+		if (nativeMissing(ctx, "[density]")) return 0;
 		String name = StringArgumentType.getString(ctx, "name").trim();
 		if (!name.contains(":")) name = "minecraft:" + name;
 		var pos = ctx.getSource().getPosition();
@@ -391,6 +396,7 @@ final class WorldgenCommands {
 	}
 
 	static int reportBiomeRust(CommandContext<CommandSourceStack> ctx, int x, int y, int z) {
+		if (nativeMissing(ctx, "[biome-rust]")) return 0;
 		int rustId = RustBridge.findBiomeAtBlockRust(x, y, z);
 		java.util.List<String> names = WorldgenStateBootstrap.registeredBiomeNames();
 		String rustName = (rustId < 0 || rustId >= names.size())
@@ -440,6 +446,7 @@ final class WorldgenCommands {
 	 * not chunk data.
 	 */
 	static int biomePredict(CommandContext<CommandSourceStack> ctx, int radiusBlocks) {
+		if (nativeMissing(ctx, "[biome-predict]")) return 0;
 		var pos = ctx.getSource().getPosition();
 		int cx = (int) pos.x();
 		int cy = (int) pos.y;

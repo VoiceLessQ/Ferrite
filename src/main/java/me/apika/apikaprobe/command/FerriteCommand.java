@@ -7,6 +7,7 @@ import com.mojang.brigadier.context.CommandContext;
 
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 
+import me.apika.apikaprobe.RustBridge;
 import me.apika.apikaprobe.worldgen.OreKernel;
 
 import net.minecraft.commands.Commands;
@@ -296,6 +297,13 @@ public final class FerriteCommand {
 						.then(Commands.argument("category", StringArgumentType.word())
 								.then(Commands.literal("on").executes(ProbeCommands::logCategoryOn))
 								.then(Commands.literal("off").executes(ProbeCommands::logCategoryOff)))));
+	}
+
+	/** Commands that call the native library directly must check this first. */
+	static boolean nativeMissing(CommandContext<CommandSourceStack> ctx, String tag) {
+		if (RustBridge.NATIVE_AVAILABLE) return false;
+		sendFeedback(ctx, tag + " native library not loaded", false);
+		return true;
 	}
 
 	static void sendFeedback(
