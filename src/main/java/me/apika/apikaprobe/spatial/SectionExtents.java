@@ -1,17 +1,16 @@
 package me.apika.apikaprobe.spatial;
 
+import net.minecraft.world.phys.AABB;
+
 /**
- * Duck interface mixed into EntitySection: tracks the largest bounding
- * box half-width (xz) and height seen among members, so the position
- * filter can pad the query box conservatively. Monotonic per section
+ * Duck interface mixed into EntitySection: tracks how far the bounding
+ * boxes of its members reach from their positions, sideways, up and
+ * down, so the position filter can pad the query box. Monotonic per section
  * lifetime; sections are discarded when empty, which resets naturally.
  */
 public interface SectionExtents {
-	float ferrite$maxHalfXZ();
-
-	float ferrite$maxHeight();
-
-	void ferrite$growExtents(float halfXZ, float height);
+	/** Widens the padding to cover this box of an entity at this position. */
+	void ferrite$growReach(AABB bb, double x, double y, double z);
 
 	/** Section min block corner, stamped at creation by the storage hook. */
 	void ferrite$setOrigin(int x, int y, int z);

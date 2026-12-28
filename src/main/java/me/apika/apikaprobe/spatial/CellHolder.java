@@ -10,4 +10,7 @@ public interface CellHolder {
 	long ferrite$packedPos();
 
 	void ferrite$setPackedPos(long packed);
+
+	/** The section that lists this entity, null when none does. */
+	void ferrite$setSection(SectionExtents section);
 }

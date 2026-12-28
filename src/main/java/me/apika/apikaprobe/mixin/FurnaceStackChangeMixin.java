@@ -1,21 +1,21 @@
 package me.apika.apikaprobe.mixin;
 
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.storage.ValueInput;
 
 /**
  * Re-evaluates ticker registration whenever the furnace's inventory
- * changes. Pairs with the unified ticker gate mixin: that mixin
+ * or loaded data changes. Pairs with the unified ticker gate mixin: that mixin
  * gates whether a ticker should exist, this one triggers the gate
  * to be re-asked the moment a hopper inserts fuel or input (via
  * AbstractFurnaceBlockEntity.setItem(int, ItemStack)).
@@ -41,13 +41,22 @@ public abstract class FurnaceStackChangeMixin {
 		at = @At("RETURN")
 	)
 	private void apikaprobe$reevalTickerOnStackChange(int slot, ItemStack stack, CallbackInfo ci) {
+		apikaprobe$reevalTicker();
+	}
+
+	// Data loaded into a placed furnace: /clone, /data merge, structure blocks, items placed with contents.
+	@Inject(method = "loadAdditional", at = @At("RETURN"))
+	private void apikaprobe$reevalTickerOnLoad(ValueInput input, CallbackInfo ci) {
+		apikaprobe$reevalTicker();
+	}
+
+	@Unique
+	private void apikaprobe$reevalTicker() {
 		BlockEntity self = (BlockEntity) (Object) this;
-		Level level = self.getLevel();
-		if (!(level instanceof ServerLevel)) {
+		if (!(self.getLevel() instanceof ServerLevel level) || self.isRemoved()) {
 			return;
 		}
-		BlockPos pos = self.getBlockPos();
-		LevelChunk chunk = level.getChunkAt(pos);
+		LevelChunk chunk = level.getChunkAt(self.getBlockPos());
 		((WorldChunkInvoker) chunk).apikaprobe$updateBlockEntityTicker(self);
 	}
 }

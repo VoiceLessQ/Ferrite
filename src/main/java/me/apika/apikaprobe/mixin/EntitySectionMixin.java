@@ -29,15 +29,16 @@ import me.apika.apikaprobe.spatial.SectionExtents;
  * by {@link EntityCellIndex#ENABLED}. Replicates vanilla's loop exactly
  * (same list, same order, same abort semantics) but skips entities whose
  * cached position cannot put their box inside the query box, padded by
- * the section's max observed entity extents plus one block of floor
- * slack. Entities with an unset cache (Long.MIN_VALUE) always pass.
+ * the section's largest box reach plus one block of floor slack. Entities with an unset cache (Long.MIN_VALUE) always pass.
  */
 @Mixin(EntitySection.class)
 public abstract class EntitySectionMixin implements SectionExtents {
 	@Shadow private ClassInstanceMultiMap<EntityAccess> storage;
 
-	@Unique private float ferrite$maxHalfXZ = 0.0f;
-	@Unique private float ferrite$maxHeight = 0.0f;
+	// How far member boxes reach from their positions.
+	@Unique private double ferrite$reachXZ;
+	@Unique private double ferrite$reachUp;
+	@Unique private double ferrite$reachDown;
 	@Unique private int ferrite$originX;
 	@Unique private int ferrite$originY;
 	@Unique private int ferrite$originZ;
@@ -79,19 +80,11 @@ public abstract class EntitySectionMixin implements SectionExtents {
 	}
 
 	@Override
-	public float ferrite$maxHalfXZ() {
-		return ferrite$maxHalfXZ;
-	}
-
-	@Override
-	public float ferrite$maxHeight() {
-		return ferrite$maxHeight;
-	}
-
-	@Override
-	public void ferrite$growExtents(float halfXZ, float height) {
-		if (halfXZ > ferrite$maxHalfXZ) ferrite$maxHalfXZ = halfXZ;
-		if (height > ferrite$maxHeight) ferrite$maxHeight = height;
+	public void ferrite$growReach(AABB bb, double x, double y, double z) {
+		ferrite$reachXZ = Math.max(ferrite$reachXZ,
+				Math.max(Math.max(bb.maxX - x, x - bb.minX), Math.max(bb.maxZ - z, z - bb.minZ)));
+		ferrite$reachUp = Math.max(ferrite$reachUp, bb.maxY - y);
+		ferrite$reachDown = Math.max(ferrite$reachDown, y - bb.minY);
 	}
 
 	@Inject(method = "add", at = @At("HEAD"))
@@ -99,9 +92,16 @@ public abstract class EntitySectionMixin implements SectionExtents {
 		long packed = entity.blockPosition().asLong();
 		if (entity instanceof CellHolder holder) {
 			holder.ferrite$setPackedPos(packed);
+			holder.ferrite$setSection(this);
 		}
+		// An entity that jumped here still has the box of its old position; its setBoundingBox call follows and counts.
 		AABB bb = entity.getBoundingBox();
-		ferrite$growExtents((float) (Math.max(bb.getXsize(), bb.getZsize()) * 0.5), (float) bb.getYsize());
+		if (entity instanceof net.minecraft.world.entity.Entity e && bb.inflate(0.5).contains(e.position())) {
+			ferrite$growReach(bb, e.getX(), e.getY(), e.getZ());
+		} else {
+			ferrite$reachXZ = Math.max(ferrite$reachXZ, Math.max(bb.getXsize(), bb.getZsize()) * 0.5);
+			ferrite$reachUp = Math.max(ferrite$reachUp, bb.getYsize());
+		}
 		if (ferrite$grid != null) {
 			// Appended at list tail: index = size before this add.
 			ferrite$grid.onAdd(entity, ferrite$list().size(), packed);
@@ -110,6 +110,7 @@ public abstract class EntitySectionMixin implements SectionExtents {
 
 	@Inject(method = "remove", at = @At("HEAD"))
 	private void ferrite$onRemove(EntityAccess entity, CallbackInfoReturnable<Boolean> cir) {
+		if (entity instanceof CellHolder holder) holder.ferrite$setSection(null);
 		if (ferrite$grid != null) {
 			// List indices shift; rebuild lazily on next query.
 			ferrite$grid.markDirty();
@@ -165,12 +166,12 @@ public abstract class EntitySectionMixin implements SectionExtents {
 			AABB bb, AbortableIterationConsumer consumer) {
 		boolean oracle = EntityCellIndex.ORACLE_RATE > 0
 				&& ++EntityCellIndex.queryCounter % EntityCellIndex.ORACLE_RATE == 0;
-		int minX = Mth.floor(bb.minX - ferrite$maxHalfXZ) - 1 - ferrite$originX;
-		int maxX = Mth.floor(bb.maxX + ferrite$maxHalfXZ) + 1 - ferrite$originX;
-		int minZ = Mth.floor(bb.minZ - ferrite$maxHalfXZ) - 1 - ferrite$originZ;
-		int maxZ = Mth.floor(bb.maxZ + ferrite$maxHalfXZ) + 1 - ferrite$originZ;
-		int minY = Mth.floor(bb.minY - ferrite$maxHeight) - 1 - ferrite$originY;
-		int maxY = Mth.floor(bb.maxY) + 1 - ferrite$originY;
+		int minX = Mth.floor(bb.minX - ferrite$reachXZ) - 1 - ferrite$originX;
+		int maxX = Mth.floor(bb.maxX + ferrite$reachXZ) + 1 - ferrite$originX;
+		int minZ = Mth.floor(bb.minZ - ferrite$reachXZ) - 1 - ferrite$originZ;
+		int maxZ = Mth.floor(bb.maxZ + ferrite$reachXZ) + 1 - ferrite$originZ;
+		int minY = Mth.floor(bb.minY - ferrite$reachUp) - 1 - ferrite$originY;
+		int maxY = Mth.floor(bb.maxY + ferrite$reachDown) + 1 - ferrite$originY;
 
 		if (oracle) {
 			// Collect candidates from the grid, compare against a full
@@ -249,12 +250,12 @@ public abstract class EntitySectionMixin implements SectionExtents {
 
 		// Filter bounds: query box padded by the largest box any member
 		// could project from its feet position, plus 1 block floor slack.
-		int minX = Mth.floor(bb.minX - ferrite$maxHalfXZ) - 1;
-		int maxX = Mth.floor(bb.maxX + ferrite$maxHalfXZ) + 1;
-		int minZ = Mth.floor(bb.minZ - ferrite$maxHalfXZ) - 1;
-		int maxZ = Mth.floor(bb.maxZ + ferrite$maxHalfXZ) + 1;
-		int minY = Mth.floor(bb.minY - ferrite$maxHeight) - 1;
-		int maxY = Mth.floor(bb.maxY) + 1;
+		int minX = Mth.floor(bb.minX - ferrite$reachXZ) - 1;
+		int maxX = Mth.floor(bb.maxX + ferrite$reachXZ) + 1;
+		int minZ = Mth.floor(bb.minZ - ferrite$reachXZ) - 1;
+		int maxZ = Mth.floor(bb.maxZ + ferrite$reachXZ) + 1;
+		int minY = Mth.floor(bb.minY - ferrite$reachUp) - 1;
+		int maxY = Mth.floor(bb.maxY + ferrite$reachDown) + 1;
 
 		for (EntityAccess entity : list) {
 			EntityCellIndex.scanned++;

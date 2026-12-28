@@ -9,7 +9,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import net.minecraft.world.level.entity.EntityAccess;
 import net.minecraft.world.level.entity.EntitySection;
-import net.minecraft.world.phys.AABB;
 
 import me.apika.apikaprobe.spatial.CellHolder;
 import me.apika.apikaprobe.spatial.EntityCellIndex;
@@ -33,11 +32,7 @@ public abstract class TransientEntitySectionCallbackMixin {
 			long oldPacked = holder.ferrite$packedPos();
 			long newPacked = entity.blockPosition().asLong();
 			holder.ferrite$setPackedPos(newPacked);
-			SectionExtents section = (SectionExtents) currentSection;
-			AABB bb = entity.getBoundingBox();
-			section.ferrite$growExtents(
-					(float) (Math.max(bb.getXsize(), bb.getZsize()) * 0.5), (float) bb.getYsize());
-			me.apika.apikaprobe.spatial.SectionGrid grid = section.ferrite$grid();
+			me.apika.apikaprobe.spatial.SectionGrid grid = ((SectionExtents) currentSection).ferrite$grid();
 			if (grid != null) {
 				grid.onMove(entity, oldPacked, newPacked);
 			}

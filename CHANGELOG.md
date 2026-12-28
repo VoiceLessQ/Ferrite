@@ -130,6 +130,13 @@ marks pre-release research builds.
   wardens, iron golems and sulfur cubes did not react to touching
   another mob. Tick time with 1,000 packed mobs is unchanged within
   noise (6.4 to 6.9 ms, before 6.4 to 6.6, base game 7.8 to 8.3).
+- **Furnaces filled by loaded data never smelted.** `/clone`,
+  `/data merge`, `/setblock` with contents and other ways that load
+  data into a placed furnace did not wake it up.
+- **Entity lookups after a resize.** An entity that grew without moving,
+  such as an interaction entity given a new width, could not be found
+  near its edges. Boxes that hang below their entity, such as tall
+  paintings, are now covered as well.
 
 ## [0.7.5-alpha] - 2026-10-23
 
