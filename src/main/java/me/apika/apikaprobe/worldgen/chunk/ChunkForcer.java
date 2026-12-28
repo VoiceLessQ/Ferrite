@@ -12,6 +12,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.visitors.CollectFields;
 import net.minecraft.nbt.visitors.FieldSelector;
+import net.minecraft.server.level.ChunkResult;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.resources.Identifier;
@@ -61,6 +62,8 @@ public final class ChunkForcer {
 	private static final AtomicLong scheduled = new AtomicLong();
 	private static final AtomicLong completed = new AtomicLong();
 	private static final AtomicLong errored = new AtomicLong();
+	private static final AtomicLong pregenRetries = new AtomicLong();
+	private static final int PREGEN_RETRIES = 3;
 
 	/** In-flight cap. 50 mirrors established pre-gen tooling defaults —
 	 *  beyond that, vanilla's chunk-load executor just queues and the
@@ -112,18 +115,36 @@ public final class ChunkForcer {
 	/** Driver-owned-backpressure path for pre-gen.
 	 *  No internal cap, no dedup, no ENABLED gate — caller throttles
 	 *  (see PregenDriver's Semaphore). Future completes when the chunk
-	 *  reaches FULL status, or fails on registration miss / submit throw.
+	 *  reaches FULL status, or fails on registration miss / submit throw
+	 *  / a chunk still dropped after PREGEN_RETRIES more requests.
 	 *  Caller must already be on server thread. */
 	public static CompletableFuture<Void> submitAsync(ServerLevel world, int cx, int cz) {
 		if (pregenTicketType == null) {
 			return CompletableFuture.failedFuture(
 					new IllegalStateException("ChunkForcer.register() not called"));
 		}
-		ChunkPos pos = new ChunkPos(cx, cz);
+		return request(world, new ChunkPos(cx, cz), pregenTicketType, PREGEN_RETRIES)
+				.thenRun(() -> ChunkPrewarmer.evict(cx, cz));
+	}
+
+	// Another mod can expire the short ticket mid-generation; ask again with the longer one.
+	private static CompletableFuture<Void> request(ServerLevel world, ChunkPos pos, TicketType type, int retriesLeft) {
 		try {
 			return world.getChunkSource()
-					.addTicketAndLoadWithRadius(pregenTicketType, pos, 0)
-					.thenAccept(ignored -> ChunkPrewarmer.evict(cx, cz));
+					.addTicketAndLoadWithRadius(type, pos, 0)
+					.thenCompose(result -> {
+						if (!(result instanceof ChunkResult<?> r) || r.isSuccess()) {
+							return CompletableFuture.completedFuture(null);
+						}
+						if (retriesLeft == 0 || !world.getServer().isRunning()) {
+							return CompletableFuture.failedFuture(
+									new IllegalStateException("chunk dropped before it was finished: " + r.getError()));
+						}
+						pregenRetries.incrementAndGet();
+						return CompletableFuture
+								.supplyAsync(() -> request(world, pos, ticketType, retriesLeft - 1), world.getServer())
+								.thenCompose(f -> f);
+					});
 		} catch (Throwable t) {
 			return CompletableFuture.failedFuture(t);
 		}
@@ -176,6 +197,7 @@ public final class ChunkForcer {
 	public static long scheduledCount() { return scheduled.get(); }
 	public static long completedCount() { return completed.get(); }
 	public static long erroredCount() { return errored.get(); }
+	public static long pregenRetryCount() { return pregenRetries.get(); }
 
 	public static void resetStats() {
 		scheduled.set(0);

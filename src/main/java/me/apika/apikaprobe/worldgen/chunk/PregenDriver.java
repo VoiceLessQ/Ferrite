@@ -63,6 +63,7 @@ public final class PregenDriver {
 	private final SlidingWindowRate rate = new SlidingWindowRate();
 	private final AtomicInteger done = new AtomicInteger();
 	private final AtomicInteger skipped = new AtomicInteger();
+	private final AtomicInteger failed = new AtomicInteger();
 	private final CompletableFuture<Void> completion = new CompletableFuture<>();
 	private volatile boolean cancelled = false;
 	private volatile int drains;
@@ -215,6 +216,7 @@ public final class PregenDriver {
 			int sinceLastCheckpoint = 0;
 			int sinceLoadCheck = 0;
 			int settled = world.getChunkSource().chunkMap.size();
+			long retriesBefore = ChunkForcer.pregenRetryCount();
 			while (iterator.hasNext() && !cancelled) {
 				final ChunkPos pos = iterator.next();
 				inflight.acquireUninterruptibly();
@@ -227,14 +229,16 @@ public final class PregenDriver {
 								world.getServer())
 						.thenCompose(f -> f)
 						.whenComplete((generated, err) -> {
-							inflight.release();
 							if (err != null) {
-								me.apika.apikaprobe.bridge.Ferrite.LOGGER.warn(
-										"[pregen] chunk ({}, {}) failed: {}",
-										pos.x(), pos.z(), err.toString());
+								if (failed.incrementAndGet() <= 8) {
+									me.apika.apikaprobe.bridge.Ferrite.LOGGER.warn(
+											"[pregen] chunk ({}, {}) failed: {}",
+											pos.x(), pos.z(), err.toString());
+								}
 							} else if (Boolean.FALSE.equals(generated)) {
 								skipped.incrementAndGet();
 							}
+							inflight.release();
 							int n = done.incrementAndGet();
 							rate.record(n);
 							progress.onProgress(n, total, rate.chunksPerSecond());
@@ -251,6 +255,13 @@ public final class PregenDriver {
 				}
 			}
 			inflight.acquireUninterruptibly(inflightCap);
+			long retries = ChunkForcer.pregenRetryCount() - retriesBefore;
+			if (failed.get() > 0) {
+				me.apika.apikaprobe.bridge.Ferrite.LOGGER.warn(
+						"[ferrite-pregen] {} chunks not finished after {} retries; run the same area again to fill them", failed.get(), retries);
+			} else if (retries > 0) {
+				me.apika.apikaprobe.bridge.Ferrite.LOGGER.info("[ferrite-pregen] {} dropped chunk requests retried, none left unfinished", retries);
+			}
 			if (cancelled) {
 				if (checkpointer != null) {
 					checkpointer.onCheckpoint(iterator.snapshot());

@@ -82,7 +82,9 @@ marks pre-release research builds.
   2 GB heap and a player online, radius 60 took 5.8 minutes, or 10.9
   with `sync-chunk-writes=true`, where the disk sets the pace. A cancelled or interrupted run resumes in the same order.
   If another mod replaces chunk storage, the pause counts only loaded and
-  unloading chunks. Loaded-chunk budget: `-Dferrite.pregen.loaded`. Order:
+  unloading chunks. A chunk that another mod drops before it is finished
+  is requested again, and the log says how many stayed unfinished.
+  Loaded-chunk budget: `-Dferrite.pregen.loaded`. Order:
   `/ferrite pregen order auto|ring|block`.
 - **Features turn themselves off on a mismatch.** When an oracle finds
   a difference from vanilla, the entity query filter, collider skip,
