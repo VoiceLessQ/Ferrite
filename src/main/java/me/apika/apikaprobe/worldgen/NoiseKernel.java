@@ -92,10 +92,20 @@ public final class NoiseKernel {
 		GradientNoiseAccessor state = (GradientNoiseAccessor) noise;
 		double fudge = smeared ? ((SmearedPerlinNoiseAccessor) noise).ferrite$fudgeYScale() : 0.0;
 		ChunkStageTiming.begin();
-		int rc = RustBridge.noiseAddToVolume(state.ferrite$perms(), state.ferrite$offsetX(), state.ferrite$offsetY(), state.ferrite$offsetZ(),
+		int rc;
+		try {
+			rc = RustBridge.noiseAddToVolume(state.ferrite$perms(), state.ferrite$offsetX(), state.ferrite$offsetY(), state.ferrite$offsetZ(),
 				smeared, fudge, values, volume.sizeX(), volume.sizeY(), volume.sizeZ(), volume.minBlockX(), volume.minBlockY(),
 				volume.minBlockZ(), volume.stepBlockX(), volume.stepBlockY(), volume.stepBlockZ(), xzScale, yScale, amplitude);
-		ChunkStageTiming.end("rust.addToVolume");
+		} catch (IllegalStateException e) {
+			nativeFailed(e);
+			// This layer adds in place: a half-done sum must not go on into the terrain.
+			if (before != null) System.arraycopy(before, 0, values, 0, before.length);
+			else if (!RustBridge.skippedByGuard(e)) throw e;
+			rc = -1;
+		} finally {
+			ChunkStageTiming.end("rust.addToVolume");
+		}
 		if (rc != 0) {
 			fallbacks.increment();
 			noise.addToVolume(buffer, volume, xzScale, yScale, amplitude);
@@ -106,6 +116,12 @@ public final class NoiseKernel {
 		if (before != null) {
 			check(noise, before, values, volume, xzScale, yScale, amplitude);
 		}
+	}
+
+	private static synchronized void nativeFailed(IllegalStateException e) {
+		if (!enabled) return;
+		enabled = false;
+		me.apika.apikaprobe.bridge.FailSafe.report("noise kernel", e.getMessage());
 	}
 
 	// Replays vanilla's kernel from the pre-call contents and compares the floats bit for bit.

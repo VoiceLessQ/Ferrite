@@ -71,9 +71,15 @@ public final class CellFill {
 			d[21] = cellSizeXz;
 			d[22] = cellSizeY;
 			ChunkStageTiming.begin();
-			rc = RustBridge.cellFill(((DensityBufferAccessor) cellBuffer).ferrite$values(), ((DensityBufferAccessor) out).ferrite$values(),
-					d, invXz, invY);
-			ChunkStageTiming.end("rust.cellFill");
+			try {
+				rc = RustBridge.cellFill(((DensityBufferAccessor) cellBuffer).ferrite$values(), ((DensityBufferAccessor) out).ferrite$values(),
+						d, invXz, invY);
+			} catch (IllegalStateException e) {
+				nativeFailed(e);
+				rc = -1;
+			} finally {
+				ChunkStageTiming.end("rust.cellFill");
+			}
 		}
 		if (rc != 0) {
 			fallbacks.increment();
@@ -86,6 +92,13 @@ public final class CellFill {
 			check(sampler, context, out, volume);
 		}
 		return true;
+	}
+
+	// Vanilla refills the whole buffer, so a partly written one does no harm.
+	private static synchronized void nativeFailed(IllegalStateException e) {
+		if (!enabled) return;
+		enabled = false;
+		me.apika.apikaprobe.bridge.FailSafe.report("cell fill", e.getMessage());
 	}
 
 	private static void put(int[] d, int at, DensityVolume v) {

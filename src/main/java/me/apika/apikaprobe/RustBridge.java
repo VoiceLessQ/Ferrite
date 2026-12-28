@@ -92,6 +92,11 @@ public class RustBridge {
 
   public static native int initEngine();
 
+  // True when ffi_guard refused the call after an earlier panic, so nothing was written.
+  public static boolean skippedByGuard(IllegalStateException e) {
+    return e.getMessage() != null && e.getMessage().startsWith("ferrite native disabled");
+  }
+
   // Boundary-tax bench natives; C ABI twins live in ffm_bench.rs and are
   // reached via java.lang.foreign in FfmBoundaryBench.
   public static native void ffmBenchNoop();

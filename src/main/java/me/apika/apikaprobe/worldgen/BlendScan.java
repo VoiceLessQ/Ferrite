@@ -3,6 +3,8 @@ package me.apika.apikaprobe.worldgen;
 import java.util.BitSet;
 import java.util.SequencedMap;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
@@ -66,7 +68,7 @@ public final class BlendScan {
 			maxNanos.accumulateAndGet(took, Math::max);
 			oldSlots.add(set.cardinality());
 			int rate = oracleRate;
-			if (rate > 0 && sampleCounter.incrementAndGet() % rate == 0) replay(worker, old, regionX, regionZ, set);
+			if (rate > 0 && sampleCounter.incrementAndGet() % rate == 0) replay(worker, shutdown, old, regionX, regionZ, set);
 		});
 		return result;
 	}
@@ -114,23 +116,23 @@ public final class BlendScan {
 	}
 
 	// Vanilla's per-slot scan through the public IOWorker.scanChunk, off the lane, compared bit for bit.
-	private static void replay(IOWorker worker, Predicate<CompoundTag> old, int regionX, int regionZ, BitSet ours) {
-		CompletableFuture.runAsync(() -> {
+	static CompletableFuture<Void> replay(IOWorker worker, AtomicBoolean shutdown, Predicate<CompoundTag> old, int regionX,
+			int regionZ, BitSet ours) {
+		return CompletableFuture.runAsync(() -> {
 			BitSet vanilla = new BitSet();
-			ChunkPos.rangeClosed(ChunkPos.minFromRegion(regionX, regionZ), ChunkPos.maxFromRegion(regionX, regionZ))
-					.forEach(pos -> {
-						CollectFields fields = new CollectFields(new FieldSelector(IntTag.TYPE, "DataVersion"),
-								new FieldSelector(CompoundTag.TYPE, "blending_data"));
-						try {
-							worker.scanChunk(pos, fields).join();
-						} catch (Exception e) {
-							replayErrors.increment();
-							return;
-						}
-						if (fields.getResult() instanceof CompoundTag tag && old.test(tag)) {
-							vanilla.set(pos.getRegionLocalZ() * 32 + pos.getRegionLocalX());
-						}
-					});
+			ChunkPos min = ChunkPos.minFromRegion(regionX, regionZ);
+			for (int i = 0; i < 1024; i++) {
+				ChunkPos pos = new ChunkPos(min.x() + (i & 31), min.z() + (i >> 5));
+				CollectFields fields = new CollectFields(new FieldSelector(IntTag.TYPE, "DataVersion"),
+						new FieldSelector(CompoundTag.TYPE, "blending_data"));
+				try {
+					if (!await(worker.scanChunk(pos, fields), shutdown)) return;
+				} catch (Exception e) {
+					replayErrors.increment();
+					continue;
+				}
+				if (fields.getResult() instanceof CompoundTag tag && old.test(tag)) vanilla.set(i);
+			}
 			oracleRegions.increment();
 			if (!vanilla.equals(ours)) {
 				mismatches.increment();
@@ -142,6 +144,19 @@ public final class BlendScan {
 						ours, vanilla);
 			}
 		}, Util.backgroundExecutor());
+	}
+
+	// A closed worker never completes its futures, so give up once it shuts down.
+	private static boolean await(CompletableFuture<Void> scan, AtomicBoolean shutdown) throws Exception {
+		while (!shutdown.get()) {
+			try {
+				scan.get(1, TimeUnit.SECONDS);
+				return true;
+			} catch (TimeoutException e) {
+				// Slow disk or a closing world; the loop condition tells which.
+			}
+		}
+		return false;
 	}
 
 	// Times vanilla's scan from the returned future, so both modes report the same measure.
