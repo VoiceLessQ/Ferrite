@@ -134,6 +134,9 @@ public class Ferrite implements ModInitializer {
 			me.apika.apikaprobe.worldgen.WorldgenParity.clearCaptures();
 			me.apika.apikaprobe.worldgen.BiomeParity.clearCaptures();
 			CrammingDispatcher.onServerStopped();
+			PhysicsDispatcher.onServerStopped();
+			me.apika.apikaprobe.worldgen.RustBiomeRouter.onServerStopped();
+			me.apika.apikaprobe.worldgen.RuleCompiler.onServerStopped();
 		});
 		// Nav cache eviction lifecycle. Gate on the raw property, not
 		// WALK_CACHE_ENABLED, so the bridge class (~82 KB eager statics)

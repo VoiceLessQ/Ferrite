@@ -119,8 +119,11 @@ marks pre-release research builds.
   the solid entities of the base game, so others could be walked
   through until its 1 in 16 check turned it off. It now looks at what
   each entity class does.
-- **Closed worlds stayed in memory.** The cramming code kept the last
-  world loaded until the next one was running.
+- **Closed worlds stayed in memory.** After leaving a singleplayer
+  world, four places in Ferrite kept its server loaded until the next
+  one was running, about 90 to 100 MB in a test. The rule compiler also
+  kept the surface rules and registries of every world opened in the
+  session. All of it is now released when the world closes.
 - **Pregeneration bar after an error.** The boss bar now goes away when
   a run ends with an error.
 - **Cramming now follows the base game in more cases.** Pairs of mobs

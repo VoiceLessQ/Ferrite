@@ -2,6 +2,7 @@ package me.apika.apikaprobe.monitor;
 
 import java.util.concurrent.atomic.AtomicLong;
 
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 
 /**
@@ -59,6 +60,8 @@ public final class EntityQueryMonitor {
 			serverThread = Thread.currentThread();
 			onServerTickEnd();
 		});
+		// A stopped server thread still references its server.
+		ServerLifecycleEvents.SERVER_STOPPED.register(server -> serverThread = null);
 	}
 
 	// Caller-attribution probe (-Dferrite.entityquery.callers=true):

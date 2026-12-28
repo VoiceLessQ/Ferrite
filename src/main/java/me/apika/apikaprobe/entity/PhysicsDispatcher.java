@@ -103,6 +103,13 @@ public final class PhysicsDispatcher {
 	// Called from PhysicsPreTickMixin
 	// =========================================================================
 
+	// The last ticked level would otherwise keep the closed server in memory.
+	public static void onServerStopped() {
+		releaseBuckets();
+		currentlyLoadedBucketKey = BUCKET_KEY_NONE;
+		currentWorld = null;
+	}
+
 	public static void onPreEntityTick(ServerLevel world) {
 		// Return any lists we kept around to the pool, then clear the map.
 		releaseBuckets();

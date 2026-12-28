@@ -112,6 +112,11 @@ public final class RuleCompiler {
 		return fast;
 	}
 
+	// Keys hold the closed world's rules and, through their holders, its registries.
+	public static void onServerStopped() {
+		CACHE.clear();
+	}
+
 	public static String report() {
 		return String.format("[ferrite/rules] mode=%s%s oracle=1/%d chunks=%d shapes=%d generated=%d gen=%.1fms fallbacks=%d"
 				+ " | oracle: %d chunks %d blocks %d mismatch",

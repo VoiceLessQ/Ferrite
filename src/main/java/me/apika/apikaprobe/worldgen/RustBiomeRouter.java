@@ -49,6 +49,10 @@ public final class RustBiomeRouter {
 		holdersById = (Holder<Biome>[]) entries;
 	}
 
+	public static void onServerStopped() {
+		holdersById = null;
+	}
+
 	/** Per-thread 4×4 slab cache. Vanilla's biome supplier is called
 	 *  ~256 times per chunk during populateBiomes (4×4 quart cells × N
 	 *  Y-slabs). Caching the 4×4 grid for the active (chunkX,chunkZ,qY)
