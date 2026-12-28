@@ -81,7 +81,8 @@ marks pre-release research builds.
   3 GB heap, about 80 s of it in pauses. On a 4-core server with a
   2 GB heap and a player online, radius 60 took 5.8 minutes, or 10.9
   with `sync-chunk-writes=true`, where the disk sets the pace. A cancelled or interrupted run resumes in the same order.
-  Loaded-chunk budget: `-Dferrite.pregen.loaded`. Order:
+  If another mod replaces chunk storage, the pause counts only loaded and
+  unloading chunks. Loaded-chunk budget: `-Dferrite.pregen.loaded`. Order:
   `/ferrite pregen order auto|ring|block`.
 - **Features turn themselves off on a mismatch.** When an oracle finds
   a difference from vanilla, the entity query filter, collider skip,
@@ -98,6 +99,8 @@ marks pre-release research builds.
 - **Ore kernel crash when another mod tracks random-tick blocks (#24).**
   The 1 in 64 check now works on plain block copies, and an error in it
   turns the kernel off instead of failing the chunk.
+- **Pregeneration could stop without a message.** An error that ends a
+  run is now logged with its cause and how many chunks were done.
 
 ## [0.7.5-alpha] - 2026-10-23
 

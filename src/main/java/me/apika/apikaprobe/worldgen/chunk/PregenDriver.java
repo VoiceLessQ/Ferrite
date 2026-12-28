@@ -145,9 +145,11 @@ public final class PregenDriver {
 	public static int unsavedChunks(ServerLevel world) {
 		net.minecraft.server.level.ChunkMap map = world.getChunkSource().chunkMap;
 		// Racy size reads from another thread; the count only steers the pause.
+		var writes = ((me.apika.apikaprobe.mixin.IOWorkerPendingWritesAccessor) ((me.apika.apikaprobe.mixin.SimpleRegionStorageAccessor) map).ferrite$worker())
+				.ferrite$pendingWrites();
+		// Null when another mod replaces the storage worker's queue.
 		return ((me.apika.apikaprobe.mixin.ChunkMapPendingUnloadsAccessor) map).ferrite$pendingUnloads().size()
-				+ ((me.apika.apikaprobe.mixin.IOWorkerPendingWritesAccessor) ((me.apika.apikaprobe.mixin.SimpleRegionStorageAccessor) map).ferrite$worker())
-						.ferrite$pendingWrites().size();
+				+ (writes == null ? 0 : writes.size());
 	}
 
 	public static int heldChunks(ServerLevel world) {
@@ -263,6 +265,7 @@ public final class PregenDriver {
 			}
 			completion.complete(null);
 		} catch (Throwable t) {
+			me.apika.apikaprobe.bridge.Ferrite.LOGGER.error("[ferrite-pregen] stopped by an error at {}/{} chunks", done.get(), total, t);
 			completion.completeExceptionally(t);
 		} finally {
 			ACTIVE.compareAndSet(this, null);
