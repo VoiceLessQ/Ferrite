@@ -13,7 +13,6 @@ import net.fabricmc.loader.api.FabricLoader;
 
 import me.apika.apikaprobe.bridge.Ferrite;
 import me.apika.apikaprobe.entity.CrammingDispatcher;
-import me.apika.apikaprobe.monitor.HopperHintMonitor;
 import me.apika.apikaprobe.monitor.MonitorLog;
 import me.apika.apikaprobe.redstone.FerriteWireConfig;
 
@@ -32,7 +31,6 @@ public final class FerriteConfig {
 	private static final String FILE_NAME = "ferrite.properties";
 
 	public static final String KEY_CRAMMING = "cramming";
-	public static final String KEY_HOPPER = "hopper";
 	public static final String KEY_REDSTONE_AC = "redstone-ac";
 	public static final String KEY_LOG_MONITORS = "log-monitors";
 	public static final String KEY_LOG_MUTED = "log-muted";
@@ -61,15 +59,11 @@ public final class FerriteConfig {
 	}
 
 	private static void apply() {
+		// Saved by older versions; the toggle no longer exists.
+		STATE.remove("hopper");
 		String v;
 		if ((v = STATE.getProperty(KEY_CRAMMING)) != null) {
 			CrammingDispatcher.ENABLED = Boolean.parseBoolean(v);
-		}
-		if ((v = STATE.getProperty(KEY_HOPPER)) != null) {
-			boolean on = Boolean.parseBoolean(v);
-			HopperHintMonitor.USE_HINT = on;
-			me.apika.apikaprobe.hopper.PerSlotFireConfig.ENABLE = on;
-			me.apika.apikaprobe.hopper.HopperLaneRouteConfig.ENABLE = on;
 		}
 		if ((v = STATE.getProperty(KEY_REDSTONE_AC)) != null) {
 			FerriteWireConfig.ENABLED = Boolean.parseBoolean(v);
@@ -84,7 +78,7 @@ public final class FerriteConfig {
 		}
 		for (String key : STATE.stringPropertyNames()) {
 			switch (key) {
-				case KEY_CRAMMING, KEY_HOPPER, KEY_REDSTONE_AC,
+				case KEY_CRAMMING, KEY_REDSTONE_AC,
 						KEY_LOG_MONITORS, KEY_LOG_MUTED -> {}
 				default -> Ferrite.LOGGER.warn(
 						"[config] unknown key \"{}\" in {} (ignored)", key, FILE_NAME);

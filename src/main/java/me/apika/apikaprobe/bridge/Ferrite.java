@@ -34,9 +34,6 @@ import me.apika.apikaprobe.monitor.RedstonePhaseMonitor;
 import me.apika.apikaprobe.monitor.ServerTickPhaseMonitor;
 import me.apika.apikaprobe.monitor.SurfacePhaseMonitor;
 import me.apika.apikaprobe.monitor.GoalSelectorMonitor;
-import me.apika.apikaprobe.monitor.HopperSlotMonitor;
-import me.apika.apikaprobe.monitor.HopperHintMonitor;
-import me.apika.apikaprobe.monitor.HopperPerSlotMonitor;
 import me.apika.apikaprobe.monitor.ItemFrameMonitor;
 import me.apika.apikaprobe.monitor.LightUpdateMonitor;
 import me.apika.apikaprobe.monitor.LookControlMonitor;
@@ -101,9 +98,6 @@ public class Ferrite implements ModInitializer {
 		MoveControlMonitor.register();
 		LookControlMonitor.register();
 		NavigationMonitor.register();
-		HopperSlotMonitor.register();
-		HopperHintMonitor.register();
-		HopperPerSlotMonitor.register();
 		ItemFrameMonitor.register();
 		PhysicsOracle.register();
 		// PreChunkMonitor must register BEFORE PreChunkDispatcher so its

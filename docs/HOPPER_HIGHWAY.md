@@ -1,5 +1,8 @@
 # Hopper Highway
 
+Applies to the 1.21.11 and 26.1.x builds. The hooks were not carried
+over to 26.2, and the command and settings are gone after 0.7.5.
+
 The story of how Ferrite ended up with a per-slot hopper highway, what
 got built, what got rejected, and what shipped where.
 

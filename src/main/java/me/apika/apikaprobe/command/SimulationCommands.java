@@ -54,43 +54,6 @@ final class SimulationCommands {
 		return Command.SINGLE_SUCCESS;
 	}
 
-	static int enableHopper(CommandContext<CommandSourceStack> ctx) {
-		me.apika.apikaprobe.monitor.HopperHintMonitor.USE_HINT = true;
-		me.apika.apikaprobe.hopper.PerSlotFireConfig.ENABLE = true;
-		me.apika.apikaprobe.hopper.HopperLaneRouteConfig.ENABLE = true;
-		me.apika.apikaprobe.config.FerriteConfig.setString(
-				me.apika.apikaprobe.config.FerriteConfig.KEY_HOPPER, "true");
-		String msg = "[hopper] Ferrite hopper layer ENABLED (extract hint + per-slot fire + lane routing)";
-		sendFeedback(ctx, msg, true);
-		Ferrite.LOGGER.info(msg);
-		return Command.SINGLE_SUCCESS;
-	}
-
-	static int disableHopper(CommandContext<CommandSourceStack> ctx) {
-		me.apika.apikaprobe.monitor.HopperHintMonitor.USE_HINT = false;
-		me.apika.apikaprobe.hopper.PerSlotFireConfig.ENABLE = false;
-		me.apika.apikaprobe.hopper.HopperLaneRouteConfig.ENABLE = false;
-		me.apika.apikaprobe.config.FerriteConfig.setString(
-				me.apika.apikaprobe.config.FerriteConfig.KEY_HOPPER, "false");
-		String msg = "[hopper] Ferrite hopper layer DISABLED, vanilla hopper paths active";
-		sendFeedback(ctx, msg, true);
-		Ferrite.LOGGER.info(msg);
-		return Command.SINGLE_SUCCESS;
-	}
-
-	static int statusHopper(CommandContext<CommandSourceStack> ctx) {
-		String msg = String.format(
-			"[hopper] hint=%s perslot=%s lane=%s  (validate flags: hint=%s perslot=%s)",
-			me.apika.apikaprobe.monitor.HopperHintMonitor.USE_HINT,
-			me.apika.apikaprobe.hopper.PerSlotFireConfig.ENABLE,
-			me.apika.apikaprobe.hopper.HopperLaneRouteConfig.ENABLE,
-			me.apika.apikaprobe.monitor.HopperHintMonitor.VALIDATE,
-			me.apika.apikaprobe.hopper.PerSlotFireConfig.VALIDATE);
-		sendFeedback(ctx, msg, false);
-		Ferrite.LOGGER.info(msg);
-		return Command.SINGLE_SUCCESS;
-	}
-
 	/**
 	 * Enables the Alternate-Current wire algorithm. Persisted via
 	 * FerriteConfig (#13), so it survives server restarts.

@@ -138,6 +138,14 @@ marks pre-release research builds.
   near its edges. Boxes that hang below their entity, such as tall
   paintings, are now covered as well.
 
+### Removed
+- **Hopper extract hint and hopper highway.** Both lost their hooks in
+  the move to 26.2 and have done nothing since, while the README and
+  `/ferrite hopper highway` still offered them. The command, the
+  settings and the leftover code are gone; hoppers run as plain
+  vanilla, as they already did. A saved `hopper` line in
+  `ferrite.properties` is ignored.
+
 ## [0.7.5-alpha] - 2026-10-23
 
 ### Added
