@@ -4,9 +4,6 @@ import java.util.concurrent.atomic.AtomicLong;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 
@@ -29,7 +26,6 @@ import net.minecraft.client.multiplayer.ClientLevel;
  * nobody mistakes it for a real measurement.
  */
 public final class EntityRenderMonitor {
-	private static final Logger LOGGER = LoggerFactory.getLogger("ferrite");
 
 	private static final long REPORT_INTERVAL_NS = 5_000_000_000L;
 	private static final int SAMPLE_EVERY = 100;
@@ -105,7 +101,7 @@ public final class EntityRenderMonitor {
 		//   avg ns/call × 50 × entity_count / 1_000_000 → ms
 		double lowEndMs = (avgNs * LOW_END_SLOWDOWN_FACTOR * entities) / 1_000_000.0;
 
-		LOGGER.info("[entity-render] calls={} sampled={} avg={} ns max={} ms  frame≈{} ms @yours  low-end≈{} ms (est @HD620)",
+		me.apika.apikaprobe.monitor.MonitorLog.info("[entity-render] calls={} sampled={} avg={} ns max={} ms  frame≈{} ms @yours  low-end≈{} ms (est @HD620)",
 				calls,
 				sampled,
 				String.format("%.0f", avgNs),

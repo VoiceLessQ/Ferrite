@@ -151,6 +151,17 @@ marks pre-release research builds.
   off. It now runs at the end of the tick and only with it on.
 - **Closed worlds stayed in memory after using Alternate Current.**
 
+- **Pregeneration could start on the wrong world.** The choice made on
+  the "More" tab was matched by display name. After a cancelled
+  creation, opening an older world with the same name pregenerated that
+  one. It is now matched by folder.
+- **Chunk forcing ignored spectators.** `/ferrite chunkforce` generated
+  chunks around spectators with `spectators_generate_chunks` off. It
+  now follows the game rule.
+- **`[entity-render]` lines with the monitor log off.** The client line
+  ignored `/ferrite log monitors off` and the quiet default on heaps of
+  3 GB or less.
+
 ### Removed
 - **Hopper extract hint and hopper highway.** Both lost their hooks in
   the move to 26.2 and have done nothing since, while the README and

@@ -68,6 +68,7 @@ public final class PregenLifecycle {
 		if (overworld == null) return;
 		String worldName = server.getWorldData().getLevelName();
 		Path worldDir = server.getWorldPath(LevelResource.ROOT);
+		String folder = PregenWorldOptions.folderName(worldDir);
 		Path snapshotFile = worldDir.resolve(PregenSnapshot.SNAPSHOT_FILE);
 		Path doneMarker = worldDir.resolve(PregenSnapshot.DONE_MARKER);
 		Ferrite.LOGGER.info(
@@ -89,12 +90,12 @@ public final class PregenLifecycle {
 							snap.centerX(), snap.centerZ(), snap.radius()));
 			// Clear any singleplayer request for this world too — we are
 			// already pre-genning, no double-fire.
-			PregenWorldOptions.consumeRequestFor(worldName);
+			PregenWorldOptions.consumeRequestFor(folder);
 			return;
 		}
 
 		// 2. Singleplayer UI request
-		OptionalInt uiRadius = PregenWorldOptions.consumeRequestFor(worldName);
+		OptionalInt uiRadius = PregenWorldOptions.consumeRequestFor(folder);
 		if (uiRadius.isPresent()) {
 			startFresh(server, overworld, worldName, uiRadius.getAsInt(),
 					snapshotFile, doneMarker, "singleplayer UI");

@@ -7,6 +7,7 @@ import java.util.UUID;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.server.level.ServerLevel;
 
 /**
@@ -100,7 +101,9 @@ public final class ChunkForceTrigger {
 		for (ServerLevel world : server.getAllLevels()) {
 			int viewDistance = server.getPlayerList().getViewDistance();
 			int radius = viewDistance + LOOK_AHEAD;
+			boolean spectatorsGenerate = world.getGameRules().get(GameRules.SPECTATORS_GENERATE_CHUNKS);
 			for (ServerPlayer player : world.players()) {
+				if (player.isSpectator() && !spectatorsGenerate) continue;
 				double px = player.getX();
 				double pz = player.getZ();
 				Tracked t = tracked.get(player.getUUID());

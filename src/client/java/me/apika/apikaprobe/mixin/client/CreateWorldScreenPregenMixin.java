@@ -36,11 +36,8 @@ public abstract class CreateWorldScreenPregenMixin {
 			PregenWorldOptions.clearRequest();
 			return;
 		}
-		// Server side reads server.getWorldData().getLevelName(), which is the
-		// trimmed display name (LevelSettings ctor source is uiState.getName().trim()).
-		// Key the request by the same string so the SERVER_STARTED consume matches.
-		String key = displayName != null && !displayName.isEmpty() ? displayName : folder;
-		if (key == null || key.isEmpty()) return;
-		PregenWorldOptions.setRequest(key, radius);
+		// Folders are unique; display names are not.
+		if (folder == null || folder.isEmpty()) return;
+		PregenWorldOptions.setRequest(folder, radius);
 	}
 }
