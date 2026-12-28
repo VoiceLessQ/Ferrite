@@ -13,7 +13,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.util.AbortableIterationConsumer;
 import net.minecraft.util.Continuation;
 import net.minecraft.util.ClassInstanceMultiMap;
-import net.minecraft.util.Mth;
 import net.minecraft.world.level.entity.EntityAccess;
 import net.minecraft.world.level.entity.EntitySection;
 import net.minecraft.world.level.entity.EntityTypeTest;
@@ -166,12 +165,12 @@ public abstract class EntitySectionMixin implements SectionExtents {
 			AABB bb, AbortableIterationConsumer consumer) {
 		boolean oracle = EntityCellIndex.ORACLE_RATE > 0
 				&& ++EntityCellIndex.queryCounter % EntityCellIndex.ORACLE_RATE == 0;
-		int minX = Mth.floor(bb.minX - ferrite$reachXZ) - 1 - ferrite$originX;
-		int maxX = Mth.floor(bb.maxX + ferrite$reachXZ) + 1 - ferrite$originX;
-		int minZ = Mth.floor(bb.minZ - ferrite$reachXZ) - 1 - ferrite$originZ;
-		int maxZ = Mth.floor(bb.maxZ + ferrite$reachXZ) + 1 - ferrite$originZ;
-		int minY = Mth.floor(bb.minY - ferrite$reachUp) - 1 - ferrite$originY;
-		int maxY = Mth.floor(bb.maxY + ferrite$reachDown) + 1 - ferrite$originY;
+		int minX = EntityCellIndex.blockBound(bb.minX - ferrite$reachXZ) - 1 - ferrite$originX;
+		int maxX = EntityCellIndex.blockBound(bb.maxX + ferrite$reachXZ) + 1 - ferrite$originX;
+		int minZ = EntityCellIndex.blockBound(bb.minZ - ferrite$reachXZ) - 1 - ferrite$originZ;
+		int maxZ = EntityCellIndex.blockBound(bb.maxZ + ferrite$reachXZ) + 1 - ferrite$originZ;
+		int minY = EntityCellIndex.blockBound(bb.minY - ferrite$reachUp) - 1 - ferrite$originY;
+		int maxY = EntityCellIndex.blockBound(bb.maxY + ferrite$reachDown) + 1 - ferrite$originY;
 
 		if (oracle) {
 			// Collect candidates from the grid, compare against a full
@@ -250,13 +249,15 @@ public abstract class EntitySectionMixin implements SectionExtents {
 
 		// Filter bounds: query box padded by the largest box any member
 		// could project from its feet position, plus 1 block floor slack.
-		int minX = Mth.floor(bb.minX - ferrite$reachXZ) - 1;
-		int maxX = Mth.floor(bb.maxX + ferrite$reachXZ) + 1;
-		int minZ = Mth.floor(bb.minZ - ferrite$reachXZ) - 1;
-		int maxZ = Mth.floor(bb.maxZ + ferrite$reachXZ) + 1;
-		int minY = Mth.floor(bb.minY - ferrite$reachUp) - 1;
-		int maxY = Mth.floor(bb.maxY + ferrite$reachDown) + 1;
+		int minX = EntityCellIndex.blockBound(bb.minX - ferrite$reachXZ) - 1;
+		int maxX = EntityCellIndex.blockBound(bb.maxX + ferrite$reachXZ) + 1;
+		int minZ = EntityCellIndex.blockBound(bb.minZ - ferrite$reachXZ) - 1;
+		int maxZ = EntityCellIndex.blockBound(bb.maxZ + ferrite$reachXZ) + 1;
+		int minY = EntityCellIndex.blockBound(bb.minY - ferrite$reachUp) - 1;
+		int maxY = EntityCellIndex.blockBound(bb.maxY + ferrite$reachDown) + 1;
 
+		// A packed position holds 12 bits of y; sections past that range skip the height test.
+		boolean packedY = ferrite$originY >= -2048 && ferrite$originY <= 2047;
 		for (EntityAccess entity : list) {
 			EntityCellIndex.scanned++;
 			long packed = entity instanceof CellHolder holder ? holder.ferrite$packedPos() : Long.MIN_VALUE;
@@ -265,7 +266,7 @@ public abstract class EntitySectionMixin implements SectionExtents {
 				int x = BlockPos.getX(packed);
 				int y = BlockPos.getY(packed);
 				int z = BlockPos.getZ(packed);
-				pass = x >= minX && x <= maxX && z >= minZ && z <= maxZ && y >= minY && y <= maxY;
+				pass = x >= minX && x <= maxX && z >= minZ && z <= maxZ && (!packedY || (y >= minY && y <= maxY));
 			}
 			if (!pass) {
 				EntityCellIndex.filteredOut++;

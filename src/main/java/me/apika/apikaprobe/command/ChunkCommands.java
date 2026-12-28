@@ -222,8 +222,8 @@ final class ChunkCommands {
 			String msg = String.format("[pregen] %d/%d (%.1f/s, %d skipped, %d unload pauses %.1f s, %d loaded, %d held)%s",
 					d.doneCount(), d.totalCount(), d.chunksPerSecond(),
 					d.skippedCount(), d.drainCount(), d.drainSeconds(),
-					ctx.getSource().getServer().overworld().getChunkSource().chunkMap.size(),
-					PregenDriver.heldChunks(ctx.getSource().getServer().overworld()),
+					d.world().getChunkSource().chunkMap.size(),
+					PregenDriver.heldChunks(d.world()),
 					d.isCancelled() ? " [cancelling]" : "");
 			sendFeedback(ctx, msg, false);
 		}

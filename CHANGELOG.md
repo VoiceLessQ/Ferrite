@@ -158,6 +158,13 @@ marks pre-release research builds.
 - **Chunk forcing ignored spectators.** `/ferrite chunkforce` generated
   chunks around spectators with `spectators_generate_chunks` off. It
   now follows the game rule.
+- **Entity searches missed entities high up or in huge boxes.** The
+  entity filter skipped entities above y 2047, and skipped everything
+  when a search box reached past about 2 billion blocks, for example
+  `@e[y=0,dy=3000000000]`. Both now match vanilla.
+- **Chunks requested ahead of spectators.** The movement prediction
+  asked for chunks in front of a flying spectator with
+  `spectators_generate_chunks` off. It now follows the game rule.
 - **`[entity-render]` lines with the monitor log off.** The client line
   ignored `/ferrite log monitors off` and the quiet default on heaps of
   3 GB or less.

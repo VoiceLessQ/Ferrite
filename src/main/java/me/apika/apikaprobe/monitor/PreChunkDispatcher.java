@@ -19,6 +19,7 @@ import net.minecraft.server.level.TicketType;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.gamerules.GameRules;
 
 /**
  * Movement-predictive chunk pre-generation.
@@ -86,8 +87,10 @@ public final class PreChunkDispatcher {
 		PreChunkMonitor.recordViewDistance(viewDistance);
 
 		for (ServerLevel world : server.getAllLevels()) {
+			boolean spectatorsGenerate = world.getGameRules().get(GameRules.SPECTATORS_GENERATE_CHUNKS);
 			for (ServerPlayer player : world.players()) {
 				if (budget <= 0) return;
+				if (player.isSpectator() && !spectatorsGenerate) continue;
 				ChunkPos target = predict(player, targetBlocks);
 				if (target == null) continue;
 

@@ -1,5 +1,7 @@
 package me.apika.apikaprobe.spatial;
 
+import net.minecraft.util.Mth;
+
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
@@ -45,4 +47,9 @@ public final class EntityCellIndex {
 	public static int queryCounter;
 	public static long typedQueries;
 	public static long typedScanned;
+
+	/** Block coordinate of a query bound; kept far from the int limits so padding cannot overflow. */
+	public static int blockBound(double v) {
+		return Mth.floor(Math.clamp(v, -1.0e9, 1.0e9));
+	}
 }

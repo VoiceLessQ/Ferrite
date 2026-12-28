@@ -173,6 +173,7 @@ public final class PregenDriver {
 		return ACTIVE.get();
 	}
 
+	public ServerLevel world() { return world; }
 	public int doneCount() { return done.get(); }
 	public int skippedCount() { return skipped.get(); }
 	public int totalCount() { return total; }
