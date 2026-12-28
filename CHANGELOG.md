@@ -131,11 +131,14 @@ marks pre-release research builds.
   Team collision rules were ignored, mobs did not push carts and boats,
   players and vehicles did not count toward `maxEntityCramming`, and
   wardens, iron golems and sulfur cubes did not react to touching
-  another mob. Tick time with 1,000 packed mobs is unchanged within
+  another mob. Dying mobs push again until they are gone. Tick time
+  with 1,000 packed mobs is unchanged within
   noise (6.4 to 6.9 ms, before 6.4 to 6.6, base game 7.8 to 8.3).
 - **Furnaces filled by loaded data never smelted.** `/clone`,
   `/data merge`, `/setblock` with contents and other ways that load
-  data into a placed furnace did not wake it up.
+  data into a placed furnace did not wake it up. The same goes for a
+  furnace placed from an item that already holds items, for example a
+  copy made with Ctrl and pick block in creative.
 - **Entity lookups after a resize.** An entity that grew without moving,
   such as an interaction entity given a new width, could not be found
   near its edges. Boxes that hang below their entity, such as tall

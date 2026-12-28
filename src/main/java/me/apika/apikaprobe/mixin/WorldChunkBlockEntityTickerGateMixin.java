@@ -30,7 +30,8 @@ import net.minecraft.world.level.chunk.LevelChunk;
  * <p>Vanilla's existing if (ticker == null) removeBlockEntityTicker(...)
  * branch handles deregistration when we return null. Re-registration
  * when state changes is driven by per-family hooks:
- * SignEditorChangeMixin (signs) and FurnaceStackChangeMixin (furnaces)
+ * SignEditorChangeMixin (signs), FurnaceStackChangeMixin and
+ * ContainerComponentsMixin (furnaces)
  * call back into the chunk's updateBlockEntityTicker the moment the
  * gate condition flips.
  *

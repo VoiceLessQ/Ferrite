@@ -93,6 +93,8 @@ public final class CrammingDispatcher {
 	public static boolean shouldCancelVanilla(LivingEntity caller) {
 		if (!ENABLED || !RustBridge.NATIVE_AVAILABLE) return false;
 		if (!(caller.level() instanceof ServerLevel world)) return false;
+		// The batch skips dying mobs, and vanilla lets them push until they are gone.
+		if (!caller.isAlive()) return false;
 		return COMPLETED_TICK.isCompleted(world, world.getGameTime()) && isPlain(caller, hasTeams(world));
 	}
 
