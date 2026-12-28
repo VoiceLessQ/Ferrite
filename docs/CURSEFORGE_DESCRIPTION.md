@@ -11,7 +11,7 @@ A performance mod for Minecraft 26.3 (Fabric, JDK 25). Java handles integration 
 * **Idle sign and furnace tickers suppressed** (default on): ~70% block-entity tick reduction at scale, self-healing, mod-subclass safe.
 * **Pre-gen and predictive chunk forcing** (opt-in): 90-118 chunks/s spawn pre-generation with resume, and a generation ring that leads your flight path, so terrain is usually already generated ahead of you.
 
-Worldgen math (noise, biomes, density functions) is ported bit-exact and validated every release; parity checks run 63/63 noise and 50/50 density on 26.2; on 26.3 the density validator is pending the rewrite and noise and biome checks still pass.
+Worldgen math is ported and checked against vanilla. On 26.2 the parity checks pass 63/63 noise and 50/50 density. 26.3 moved its noise to 32-bit floats: the terrain kernels are written for that and checked against vanilla while you play. The older noise library is off by up to about 0.000005 on 26.3 and is not used for terrain. Biome checks still pass; the density port is waiting for a rewrite.
 
 **Every 5 seconds the mod logs where your tick time goes**, so optimization targets real bottlenecks. Runtime toggle: `/ferrite log monitors off`.
 
