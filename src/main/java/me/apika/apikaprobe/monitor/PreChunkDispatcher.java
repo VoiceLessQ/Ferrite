@@ -7,6 +7,7 @@ import java.util.UUID;
 
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 
@@ -67,6 +68,7 @@ public final class PreChunkDispatcher {
 				Identifier.fromNamespaceAndPath(Ferrite.MOD_ID, "prechunk"),
 				new TicketType(80L, TicketType.FLAG_LOADING));
 		ServerTickEvents.END_SERVER_TICK.register(PreChunkDispatcher::onTick);
+		ServerLifecycleEvents.SERVER_STOPPED.register(server -> reset());
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) ->
 				LAST_POS.remove(handler.getPlayer().getUUID()));
 	}
@@ -90,17 +92,10 @@ public final class PreChunkDispatcher {
 				if (target == null) continue;
 
 				long key = target.pack();
-				// Sentinel 0L is safe: `now` is a server tick count ≥ 0, so
-				// `now - 0 == now`, which exceeds DEDUPE_TICKS once the server
-				// has been running for more than one second. Long.MIN_VALUE
-				// would underflow the subtraction and make the check always
-				// true — blocking every first submission.
-				long last = LAST_SUBMIT.getOrDefault(key, 0L);
-				if (last != 0L && now - last < DEDUPE_TICKS) {
+				if (submittedRecently(key, now)) {
 					PreChunkMonitor.onDedupeSkipped();
 					continue;
 				}
-				LAST_SUBMIT.put(key, now);
 
 				submit(world, target, now);
 				budget--;
@@ -110,6 +105,20 @@ public final class PreChunkDispatcher {
 		if (LAST_SUBMIT.size() > 1024) {
 			LAST_SUBMIT.long2LongEntrySet().removeIf(e -> now - e.getLongValue() > 200L);
 		}
+	}
+
+	// Records the request unless the same chunk was asked for within DEDUPE_TICKS.
+	static boolean submittedRecently(long key, long now) {
+		long last = LAST_SUBMIT.getOrDefault(key, 0L);
+		if (last != 0L && now - last < DEDUPE_TICKS) return true;
+		LAST_SUBMIT.put(key, now);
+		return false;
+	}
+
+	// Tick counts restart with the next world.
+	static void reset() {
+		LAST_SUBMIT.clear();
+		LAST_POS.clear();
 	}
 
 	private static ChunkPos predict(ServerPlayer player, double targetBlocks) {

@@ -5,6 +5,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Optional;
 import java.util.Properties;
 
@@ -28,6 +29,7 @@ public record PregenSnapshot(
 ) {
 	public static final String SNAPSHOT_FILE = "ferrite_pregen.dat";
 	public static final String DONE_MARKER = "ferrite_pregen.done";
+	private static final String SAVED = "saved";
 
 	public void writeTo(Path file) throws IOException {
 		Properties p = new Properties();
@@ -41,9 +43,26 @@ public record PregenSnapshot(
 		p.setProperty("emitted", Integer.toString(iteratorState.emitted()));
 		p.setProperty("order", iteratorState.order().name());
 		Files.createDirectories(file.getParent());
-		try (OutputStream out = Files.newOutputStream(file)) {
+		store(p, file);
+	}
+
+	private static void store(Properties p, Path file) throws IOException {
+		Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
+		try (OutputStream out = Files.newOutputStream(tmp)) {
 			p.store(out, "Ferrite pre-gen checkpoint -- safe to delete to start fresh");
 		}
+		Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
+	}
+
+	// Call once the world is saved: every chunk before the stored position is then on disk.
+	public static void markSaved(Path file) throws IOException {
+		if (!Files.exists(file)) return;
+		Properties p = new Properties();
+		try (InputStream in = Files.newInputStream(file)) {
+			p.load(in);
+		}
+		p.setProperty(SAVED, "true");
+		store(p, file);
 	}
 
 	// Snapshots written before the order was stored are ring runs.
@@ -69,6 +88,10 @@ public record PregenSnapshot(
 					Integer.parseInt(p.getProperty("sidePos")),
 					Integer.parseInt(p.getProperty("emitted")),
 					orderOf(p.getProperty("order")));
+			// After a crash the newest chunks were only in memory, so walk the area again; finished ones are skipped.
+			if (!Boolean.parseBoolean(p.getProperty(SAVED))) {
+				st = new ConcentricChunkIterator.State(0, 0, 0, 0, st.order());
+			}
 			return Optional.of(new PregenSnapshot(
 					name,
 					Integer.parseInt(p.getProperty("centerX")),

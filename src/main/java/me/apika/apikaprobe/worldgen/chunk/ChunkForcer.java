@@ -79,6 +79,8 @@ public final class ChunkForcer {
 				BuiltInRegistries.TICKET_TYPE,
 				Identifier.fromNamespaceAndPath(Ferrite.MOD_ID, "pregen"),
 				new TicketType(1L, TicketType.FLAG_LOADING));
+		// Requests cut off by the stop may never complete and would fill the cap in the next world.
+		net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> inflight.clear());
 	}
 
 	/** On-demand single-chunk path. /ferrite chunkforce uses this.

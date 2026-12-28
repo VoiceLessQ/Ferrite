@@ -109,6 +109,12 @@ marks pre-release research builds.
 - **Resumed pregeneration could skip chunks.** At radius 40 and under,
   up to 200 chunks that were in progress at the stop were never
   finished, though the run said complete.
+- **Pregeneration after a crash.** Chunks that were only in memory when
+  the game was killed stayed unfinished after the resume: about 1,000
+  to 1,330 in three test runs. The resume now checks the whole area
+  again and skips what is on disk.
+- **Early chunk loading after reopening a world.** Requests from the
+  last session could block the same chunks in the next one.
 
 ## [0.7.5-alpha] - 2026-10-23
 

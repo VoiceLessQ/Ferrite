@@ -256,6 +256,8 @@ public final class PregenDriver {
 
 	private void loop() {
 		try {
+			// Replaces the resume point of the last session, whose saved mark no longer holds.
+			if (checkpointer != null) checkpointer.onCheckpoint(iterator.snapshot());
 			int sinceLastCheckpoint = 0;
 			int sinceLoadCheck = 0;
 			int settled = world.getChunkSource().chunkMap.size();

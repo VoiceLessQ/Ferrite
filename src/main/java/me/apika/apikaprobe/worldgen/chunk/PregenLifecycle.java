@@ -55,12 +55,22 @@ public final class PregenLifecycle {
 	public static void register() {
 		ServerLifecycleEvents.SERVER_STARTED.register(PregenLifecycle::onServerStarted);
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> PregenDriver.stopForShutdown());
+		ServerLifecycleEvents.SERVER_STOPPED.register(PregenLifecycle::onServerStopped);
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
 			ServerBossEvent bar = activeBossBar;
 			if (bar != null) {
 				bar.addPlayer(handler.player);
 			}
 		});
+	}
+
+	private static void onServerStopped(MinecraftServer server) {
+		if (PregenDriver.active() != null) return;
+		try {
+			PregenSnapshot.markSaved(server.getWorldPath(LevelResource.ROOT).resolve(PregenSnapshot.SNAPSHOT_FILE));
+		} catch (IOException e) {
+			Ferrite.LOGGER.warn("[ferrite-pregen] could not mark the resume point as saved: {}", e.toString());
+		}
 	}
 
 	private static void onServerStarted(MinecraftServer server) {
