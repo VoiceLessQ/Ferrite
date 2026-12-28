@@ -74,4 +74,14 @@ class CrammingTickStateTest {
 		assertFalse(state.runOnceOnServerThread(world, 9, true, () -> false));
 		assertFalse(state.isCompleted(world, 9));
 	}
+
+	@Test
+	void clearForgetsTheWorld() {
+		CrammingTickState<Object> state = new CrammingTickState<>();
+		Object world = new Object();
+		assertTrue(state.runOnceOnServerThread(world, 42, true, () -> true));
+		assertTrue(state.isCompleted(world, 42));
+		state.clear();
+		assertFalse(state.isCompleted(world, 42));
+	}
 }

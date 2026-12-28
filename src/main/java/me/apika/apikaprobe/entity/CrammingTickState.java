@@ -12,6 +12,10 @@ final class CrammingTickState<T> {
 		return true;
 	}
 
+	void clear() {
+		completed = null;
+	}
+
 	boolean isCompleted(T world, long tick) {
 		CompletedTick<T> snapshot = completed;
 		return snapshot != null && snapshot.world() == world && snapshot.tick() == tick;

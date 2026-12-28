@@ -115,6 +115,14 @@ marks pre-release research builds.
   again and skips what is on disk.
 - **Early chunk loading after reopening a world.** Requests from the
   last session could block the same chunks in the next one.
+- **Solid entities from other mods.** The collision shortcut only knew
+  the solid entities of the base game, so others could be walked
+  through until its 1 in 16 check turned it off. It now looks at what
+  each entity class does.
+- **Closed worlds stayed in memory.** The cramming code kept the last
+  world loaded until the next one was running.
+- **Pregeneration bar after an error.** The boss bar now goes away when
+  a run ends with an error.
 
 ## [0.7.5-alpha] - 2026-10-23
 

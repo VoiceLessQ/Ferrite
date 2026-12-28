@@ -138,6 +138,7 @@ public class Ferrite implements ModInitializer {
 		net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
 			me.apika.apikaprobe.worldgen.WorldgenParity.clearCaptures();
 			me.apika.apikaprobe.worldgen.BiomeParity.clearCaptures();
+			CrammingDispatcher.onServerStopped();
 		});
 		// Nav cache eviction lifecycle. Gate on the raw property, not
 		// WALK_CACHE_ENABLED, so the bridge class (~82 KB eager statics)

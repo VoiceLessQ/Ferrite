@@ -67,6 +67,12 @@ public final class CrammingDispatcher {
 
 	private CrammingDispatcher() {}
 
+	// Both would otherwise keep the closed world in memory until the next one ticks.
+	public static void onServerStopped() {
+		MOB_SCRATCH.clear();
+		COMPLETED_TICK.clear();
+	}
+
 	public static void onPreEntityTick(ServerLevel world) {
 		if (!ENABLED || !RustBridge.NATIVE_AVAILABLE || !world.tickRateManager().runsNormally()) return;
 		long tick = world.getGameTime();

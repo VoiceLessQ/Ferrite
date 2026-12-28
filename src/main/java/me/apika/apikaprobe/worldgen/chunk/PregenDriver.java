@@ -327,6 +327,7 @@ public final class PregenDriver {
 		} catch (Throwable t) {
 			me.apika.apikaprobe.bridge.Ferrite.LOGGER.error("[ferrite-pregen] stopped by an error at {}/{} chunks", done.get(), total, t);
 			completion.completeExceptionally(t);
+			progress.onCancelled(done.get(), total);
 		} finally {
 			ACTIVE.compareAndSet(this, null);
 		}
