@@ -303,6 +303,8 @@ public final class RedstoneOracle {
 	private static void tryEnqueue(
 			Level world, BlockPos pos, HashSet<BlockPos> visited, ArrayDeque<BlockPos> frontier) {
 		if (visited.contains(pos)) return;
+		// The power sum reads two blocks out; never load a chunk for a check.
+		if (!world.hasChunksAt(pos.getX() - 2, pos.getZ() - 2, pos.getX() + 2, pos.getZ() + 2)) return;
 		if (!world.getBlockState(pos).is(Blocks.REDSTONE_WIRE)) return;
 		BlockPos im = pos.immutable();
 		visited.add(im);

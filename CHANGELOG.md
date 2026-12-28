@@ -149,6 +149,9 @@ marks pre-release research builds.
 - **Redstone check logged false mismatches.** It looked at wires that
   were still waiting for their update, also with Alternate Current
   off. It now runs at the end of the tick and only with it on.
+- **Redstone check loaded chunks.** For 1 in 100 wire updates it
+  followed the wire up to 64 blocks, also into chunks that were not
+  loaded, and loaded them. It now stops at the loaded edge.
 - **Closed worlds stayed in memory after using Alternate Current.**
 
 - **Pregeneration could start on the wrong world.** The choice made on
